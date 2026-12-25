@@ -20,13 +20,13 @@ Scrolling becomes the story: one hackathon weekend, one person at a time. It als
 
 ## Acceptance criteria
 
-- [ ] Section lengths, fades and member switching match the design
-- [ ] The clock runs from Friday 9:00 pm to Sunday 6:00 am
-- [ ] Choosing a member scrolls to them, and the list marks who is showing
-- [ ] Problems rotate every 7.6 seconds until the visitor picks one
-- [ ] With reduced motion nothing slides or auto-rotates
-- [ ] All five members are still in the server HTML and readable without JavaScript
-- [ ] Stage progress, member index and clock are pure functions with unit tests
+- [x] Section lengths, fades and member switching match the design
+- [x] The clock runs from Friday 9:00 pm to Sunday 6:00 am
+- [x] Choosing a member scrolls to them, and the list marks who is showing
+- [x] Problems rotate every 7.6 seconds until the visitor picks one
+- [x] With reduced motion nothing slides or auto-rotates
+- [x] All five members are still in the server HTML and readable without JavaScript
+- [x] Stage progress, member index and clock are pure functions with unit tests
 
 ## Out of scope
 

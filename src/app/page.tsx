@@ -1,4 +1,5 @@
 import { BuildSection } from "@/components/build-section";
+import { CanvasStage } from "@/components/canvas-stage";
 import { Contact } from "@/components/contact";
 import { Hero } from "@/components/hero";
 import { Problems } from "@/components/problems";
@@ -11,6 +12,7 @@ export default function Home() {
   return (
     <>
       <div className="poster" aria-hidden="true" />
+      <CanvasStage />
       <SiteHeader />
       <main>
         <Hero />

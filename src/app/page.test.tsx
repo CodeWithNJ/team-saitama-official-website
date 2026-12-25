@@ -14,6 +14,17 @@ import { site } from "@/content/site";
 import { members } from "@/content/team";
 import Home from "./page";
 
+// The engine needs WebGL2, which jsdom doesn't have. Its own tests cover it.
+vi.mock("@/engine/engine", () => ({
+  startEngine: () => ({
+    first: Promise.resolve(),
+    go() {},
+    snap() {},
+    hover() {},
+    stop() {},
+  }),
+}));
+
 // jsdom has no layout, so every rectangle is empty and StoryScroll would fade
 // out every pinned scene. Lay the scenes out as a 900px-high browser does at the
 // top of the page, with the reference's lengths in viewport heights.
@@ -166,6 +177,18 @@ describe("server HTML", () => {
       expect(text).toContain(problem.title);
       expect(text).toContain(problem.text);
     }
+  });
+
+  it("has the canvas right after the poster, hidden from screen readers", () => {
+    const page = serverPage();
+    const canvases = page.querySelectorAll("canvas");
+    expect(canvases).toHaveLength(1);
+    const canvas = canvases[0];
+    expect(canvas.previousElementSibling).toHaveClass("poster");
+    expect(canvas.nextElementSibling?.tagName).toBe("HEADER");
+    // Nothing else: the fade-in and the fallback are set by the client.
+    expect(canvas.getAttributeNames()).toEqual(["aria-hidden"]);
+    expect(canvas).toHaveAttribute("aria-hidden", "true");
   });
 
   it("has the header clock, hidden from screen readers", () => {

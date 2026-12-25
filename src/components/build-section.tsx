@@ -1,4 +1,4 @@
-import { HeadingLines } from "@/components/hero";
+import { RevealHeading } from "@/components/reveal-heading";
 import type { Build } from "@/content/types";
 
 export function BuildSection({ build, id }: { build: Build; id?: string }) {
@@ -6,9 +6,7 @@ export function BuildSection({ build, id }: { build: Build; id?: string }) {
     <section className="scene build" id={id}>
       <div className="hold">
         <div className="copy">
-          <h2>
-            <HeadingLines lines={build.problem} />
-          </h2>
+          <RevealHeading lines={build.problem} />
           <p className="lead">
             <strong>{build.name}.</strong> {build.what}
           </p>

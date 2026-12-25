@@ -1,11 +1,46 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BuildSection } from "@/components/build-section";
 import { builds } from "@/content/builds";
 import { problems } from "@/content/problems";
 import { site } from "@/content/site";
 import { members } from "@/content/team";
 import Home from "./page";
+
+// jsdom has no layout, so every rectangle is empty and StoryScroll would fade
+// out every pinned scene. Lay the scenes out as a 900px-high browser does at the
+// top of the page, with the reference's lengths in viewport heights.
+const VIEWPORT = 900;
+const SCENE_LENGTHS = [2.7, 7.6, 2.1, 2.1, 2.1, 2.5];
+const emptyRect = Element.prototype.getBoundingClientRect;
+
+beforeEach(() => {
+  vi.stubGlobal("innerHeight", VIEWPORT);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const index = [...document.querySelectorAll(".scene")].indexOf(this);
+      if (index < 0) return emptyRect.call(this);
+      const top = SCENE_LENGTHS.slice(0, index).reduce(
+        (sum, length) => sum + length * VIEWPORT,
+        0,
+      );
+      const height = SCENE_LENGTHS[index] * VIEWPORT;
+      return DOMRect.fromRect({ x: 0, y: top, width: 1440, height });
+    },
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 // Matches the text itself: jsdom has no layout, so its computed names drop the
 // space at the end of each heading line, which browsers keep.
@@ -90,6 +125,56 @@ describe("home page", () => {
   });
 });
 
+describe("server HTML", () => {
+  // Parse what the server sends, before any client code runs.
+  const serverPage = () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<Home />);
+    return page;
+  };
+  const readable = (element: Element) =>
+    element.textContent.replace(/\s+/g, " ");
+
+  it("has all five members, none of them hidden", () => {
+    const page = serverPage();
+    const articles = [...page.querySelectorAll("article")];
+    for (const member of members) {
+      const article = articles.find((candidate) =>
+        readable(candidate).includes(member.name),
+      );
+      expect(article, member.name).toBeDefined();
+      for (const text of [member.job, member.headline, member.detail]) {
+        expect(readable(article!)).toContain(text);
+      }
+    }
+    // Nothing the server sends may hide a member or the intro: the client
+    // marks who is showing only after hydration.
+    expect(articles).toHaveLength(members.length);
+    for (const article of articles) {
+      for (const attribute of ["hidden", "data-on", "data-off", "style"]) {
+        expect(article).not.toHaveAttribute(attribute);
+      }
+    }
+    const intro = page.querySelector("#team .intro");
+    expect(intro).not.toBeNull();
+    expect(intro).not.toHaveAttribute("data-off");
+  });
+
+  it("has every problem description", () => {
+    const text = readable(serverPage());
+    for (const problem of problems) {
+      expect(text).toContain(problem.title);
+      expect(text).toContain(problem.text);
+    }
+  });
+
+  it("has the header clock, hidden from screen readers", () => {
+    const clock = serverPage().querySelector("header .time");
+    expect(clock).not.toBeNull();
+    expect(clock).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
 describe("problem picker", () => {
   it("starts on the first problem and keeps the others in the HTML", () => {
     render(<Home />);
@@ -105,7 +190,7 @@ describe("problem picker", () => {
     });
   });
 
-  it("shows the chosen problem and marks its button", () => {
+  it("shows the chosen problem and marks its button", async () => {
     render(<Home />);
     const button = screen.getByRole("button", { name: problems[2].title });
     fireEvent.click(button);
@@ -113,7 +198,8 @@ describe("problem picker", () => {
     expect(
       screen.getByRole("button", { name: problems[0].title }),
     ).toHaveAttribute("aria-pressed", "false");
-    expect(description(2)).toBeVisible();
+    // The old description fades out before the new one is shown.
+    await waitFor(() => expect(description(2)).toBeVisible());
     expect(description(0)).not.toBeVisible();
     expect(description(2).closest("[aria-live='polite']")).not.toBeNull();
   });

@@ -234,15 +234,18 @@ article a:hover,
   list-style: none;
   display: flex;
 }
+.five button,
 .picks button {
   opacity: 0.72;
   padding: 10px 0;
   transition: opacity 0.3s;
   position: relative;
 }
+.five button:is(:hover, [aria-current]),
 .picks button:is(:hover, [aria-pressed="true"]) {
   opacity: 1;
 }
+.five i,
 .picks i {
   background: var(--lamp);
   height: 2px;
@@ -375,5 +378,156 @@ cite {
   }
   .build .lead {
     margin: 12px 0 16px;
+  }
+}
+
+/* Story (spec 002). Everything pinned, hidden or moving needs JavaScript, so it
+   sits under the `js` class the root layout's inline script adds. Without it
+   the page above reads as plain stacked sections. */
+.time,
+.five {
+  display: none;
+}
+
+/* Header and clock */
+.js header {
+  grid-template-columns: 1fr auto 1fr;
+  position: fixed;
+}
+.js .word {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.5s,
+    visibility 0.5s;
+}
+.js .word[data-shown] {
+  opacity: 1;
+  visibility: visible;
+}
+.js .time {
+  font-variant-numeric: tabular-nums;
+  grid-column: 2;
+  display: block;
+}
+
+/* Pinned scenes */
+.js .scene {
+  height: 210vh;
+}
+.js .hero {
+  height: 270vh;
+}
+.js .people {
+  height: 760vh;
+}
+.js .end {
+  height: 250vh;
+}
+.js .hold {
+  min-height: 0;
+  height: 100svh;
+  position: sticky;
+  top: 0;
+}
+
+/* Team: the heading, then one member at a time beside the desk. */
+.js .people .hold {
+  gap: normal;
+  padding-block: 92px clamp(24px, 4.4vh, 44px);
+}
+.js .people .intro[data-off] {
+  display: none;
+}
+.js .people article {
+  width: min(430px, 37vw);
+  display: block;
+  position: absolute;
+  top: 47%;
+  translate: 0 -50%;
+}
+.js .people article:not([data-on]) {
+  display: none;
+}
+.js [data-side="right"] article {
+  right: var(--pad);
+}
+.js [data-side="left"] article {
+  left: var(--pad);
+}
+.js .five {
+  gap: clamp(18px, 2.6vw, 40px);
+  margin: auto 0 0;
+  padding: 0;
+  font-weight: 550;
+  list-style: none;
+  display: flex;
+}
+
+/* Headings rise out of their mask when they come into view. They drop back
+   at once when they leave, so only the rise is animated. */
+.js [data-reveal] .mask > span {
+  translate: 0 108%;
+}
+.js [data-reveal][data-in] .mask > span {
+  translate: 0;
+  transition: translate 1s cubic-bezier(0.16, 1, 0.3, 1)
+    calc(var(--delay, 0s) + var(--i, 0) * 90ms);
+}
+.js .hero .foot > p:last-child {
+  animation: fade-in 1.2s ease-in-out 0.7s backwards;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.js blockquote {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.js blockquote[data-on] {
+  opacity: 1;
+}
+
+@media (width >= 761px) and (height > 640px) {
+  .js article .now {
+    margin-top: 18px;
+  }
+}
+@media (width <= 760px) {
+  .js header {
+    grid-template-columns: 1fr auto;
+  }
+  .js .time {
+    display: none;
+  }
+  .js .people .hold {
+    padding-top: 70px;
+  }
+  .js .people article {
+    width: auto;
+    top: auto;
+    bottom: 76px;
+    translate: none;
+    inset-inline: var(--pad) !important;
+  }
+  .js .five {
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 15px;
+  }
+}
+@media (height <= 640px) and (width >= 761px) {
+  .js .people article {
+    top: 44%;
+  }
+}
+/* Reduced motion: nothing slides. Opacity changes stay. */
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] .mask > span,
+  .js [data-reveal][data-in] .mask > span {
+    translate: none;
+    transition: none;
   }
 }

@@ -3,6 +3,7 @@ import { Contact } from "@/components/contact";
 import { Hero } from "@/components/hero";
 import { Problems } from "@/components/problems";
 import { SiteHeader } from "@/components/site-header";
+import { StoryScroll } from "@/components/story-scroll";
 import { Team } from "@/components/team";
 import { builds } from "@/content/builds";
 
@@ -24,6 +25,7 @@ export default function Home() {
         <Problems />
         <Contact />
       </main>
+      <StoryScroll />
     </>
   );
 }

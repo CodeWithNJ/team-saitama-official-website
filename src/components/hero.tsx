@@ -1,4 +1,6 @@
+import { RevealHeading } from "@/components/reveal-heading";
 import { site } from "@/content/site";
+import { HERO_HEADING_DELAY } from "@/lib/motion";
 
 /** Lines of a heading. The trailing space keeps them apart when read as text. */
 export function HeadingLines({ lines }: { lines: readonly string[] }) {
@@ -15,9 +17,11 @@ export function Hero() {
       <div className="hold">
         <h1>{site.name}</h1>
         <div className="foot">
-          <p>
-            <HeadingLines lines={site.hero.lines} />
-          </p>
+          <RevealHeading
+            as="p"
+            lines={site.hero.lines}
+            delay={HERO_HEADING_DELAY}
+          />
           <p>{site.hero.text}</p>
         </div>
       </div>

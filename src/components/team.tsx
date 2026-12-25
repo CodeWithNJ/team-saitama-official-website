@@ -1,4 +1,7 @@
 import { HeadingLines } from "@/components/hero";
+import { MemberList } from "@/components/member-list";
+import { RevealHeading } from "@/components/reveal-heading";
+import { TeamStage } from "@/components/team-stage";
 import { site } from "@/content/site";
 import { members } from "@/content/team";
 import type { Member } from "@/content/types";
@@ -26,19 +29,22 @@ function MemberProfile({ member }: { member: Member }) {
   );
 }
 
+/**
+ * The team: the heading, then each member in turn. Everything is in the
+ * server HTML; `TeamStage` picks what shows once JavaScript runs.
+ */
 export function Team() {
   return (
     <section className="scene people" id="team">
-      <div className="hold">
+      <TeamStage>
         <div className="intro">
-          <h2>
-            <HeadingLines lines={site.team.lines} />
-          </h2>
+          <RevealHeading lines={site.team.lines} />
         </div>
         {members.map((member) => (
           <MemberProfile key={member.id} member={member} />
         ))}
-      </div>
+        <MemberList names={members.map((member) => member.shortName)} />
+      </TeamStage>
     </section>
   );
 }

@@ -51,6 +51,30 @@ button {
   height: 100lvh;
 }
 
+/* Canvas (spec 003). It follows the poster in the page, so it paints above it
+   and below main and the header. It fades in on its first frame. While it is
+   in use the poster is fixed behind it, as in the design. If drawing fails it
+   is hidden and the poster scrolls away as above. */
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100lvh;
+  opacity: 0;
+  transition: opacity 1.1s;
+}
+canvas[data-on] {
+  opacity: 1;
+}
+canvas.plain {
+  display: none;
+}
+.js .poster:has(+ canvas:not(.plain)) {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
+
 /* Header */
 header {
   z-index: 5;

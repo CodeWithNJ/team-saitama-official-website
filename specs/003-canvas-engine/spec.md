@@ -18,12 +18,12 @@ Every scene needs the same base: loading, blending, the wet glass look, and a sa
 
 ## Acceptance criteria
 
-- [ ] The glass pass is ported exactly: blending, drops, fog, wiping, sunrise
-- [ ] A scene can be added by writing one file and registering it
-- [ ] The engine has no React, and the page never re-renders per frame
-- [ ] `stop()` releases every texture, program, framebuffer and listener, and mounting twice in development causes no error
-- [ ] With WebGL2 blocked, the page shows the spec 001 look and works fully
-- [ ] Viewport layout and easing functions are unit tested
+- [x] The glass pass is ported exactly: blending, drops, fog, wiping, sunrise
+- [x] A scene can be added by writing one file and registering it
+- [x] The engine has no React, and the page never re-renders per frame
+- [x] `stop()` releases every texture, program, framebuffer and listener, and mounting twice in development causes no error
+- [x] With WebGL2 blocked, the page shows the spec 001 look and works fully
+- [x] Viewport layout and easing functions are unit tested
 
 ## Out of scope
 

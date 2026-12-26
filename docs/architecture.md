@@ -1,6 +1,6 @@
 # Architecture
 
-Next.js App Router, React, strict TypeScript, plain CSS, Motion for DOM animation, and a hand-written WebGL2 engine. One static route. No database, no API, no environment variables.
+Next.js App Router, React, strict TypeScript, plain CSS, Motion for DOM animation, and a hand-written WebGL2 engine. One static route. No database, no API, and one optional environment variable, `SITE_URL`.
 
 ## Layers
 
@@ -20,6 +20,16 @@ Next.js App Router, React, strict TypeScript, plain CSS, Motion for DOM animatio
 - Section text is rendered on the server and must be readable with JavaScript off. This also covers search engines.
 - Client components are the smallest piece that needs state: the problem picker, the rain button, the scroll stage.
 - The canvas is decoration. It is `aria-hidden`, and the page must be complete without it.
+
+## The site URL
+
+`src/lib/site-url.ts` is the only place that knows the site's address. The canonical URL, link previews, `robots.txt`, the sitemap and the structured data all use it. It takes the first of these that is set, and keeps only the origin:
+
+1. `SITE_URL`, a full address such as `https://example.com`. Set this at launch.
+2. `VERCEL_PROJECT_PRODUCTION_URL`, a bare host that Vercel sets itself.
+3. `http://localhost:3000`.
+
+A value that isn't an http(s) address fails the build. The variable is read on the server at build time, so a change needs a new build. It has no `NEXT_PUBLIC_` prefix: never import this file from a client component.
 
 ## The canvas (specs 003 to 008)
 

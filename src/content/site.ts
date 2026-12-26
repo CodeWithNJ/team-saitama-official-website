@@ -15,4 +15,10 @@ export const site = {
     text: "Running a hackathon, or stuck on something that should be easier? Tell us about it.",
     action: "Message Keshav on LinkedIn",
   },
+  notFound: {
+    title: "Page not found",
+    lines: ["This window", "is dark."],
+    text: "There is no page at this address.",
+    action: "Go to the home page",
+  },
 } as const;

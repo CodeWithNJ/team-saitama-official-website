@@ -1,3 +1,4 @@
+import { call } from "@/engine/scenes/call";
 import { facade } from "@/engine/scenes/facade";
 import { room } from "@/engine/scenes/room";
 import { street } from "@/engine/scenes/street";
@@ -21,4 +22,5 @@ export const SCENES: Readonly<Partial<Record<SceneName, Scene>>> = {
   facade,
   room,
   street,
+  call,
 };

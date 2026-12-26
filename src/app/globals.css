@@ -582,6 +582,51 @@ cite {
   translate: -50%;
 }
 
+/* Desk (spec 005). The name on each chair. The layer sits under main's text,
+   so a large name never takes a click meant for the text. */
+.chairs {
+  z-index: 1;
+  pointer-events: none;
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+}
+.js canvas[data-on]:not(.plain) ~ .chairs {
+  display: block;
+}
+.chairs button {
+  pointer-events: auto;
+  will-change: transform;
+  position: absolute;
+  top: 0;
+  left: 0;
+  letter-spacing: 0.01em;
+  color: #e9d3b1;
+  mix-blend-mode: screen;
+  padding: 34px 26px;
+  font-size: 25px;
+  font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1;
+  transition: color 0.3s;
+}
+.chairs button:hover {
+  color: #ffc988;
+}
+/* The empty parts of main let the pointer through to the chairs. Its text,
+   links and buttons keep it. The name list spans the page, so only its
+   buttons do. */
+.js canvas[data-on]:not(.plain) ~ main {
+  pointer-events: none;
+}
+.js
+  canvas[data-on]:not(.plain)
+  ~ main
+  :is(.intro, article, .copy, blockquote, .foot p, a, button) {
+  pointer-events: auto;
+}
+
 /* Navy at sunrise. It waits for the first frame, so it never shows on the
    night poster. */
 .js canvas[data-on]:not(.plain) ~ header {

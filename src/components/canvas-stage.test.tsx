@@ -13,7 +13,7 @@ import {
 import { stageLink } from "@/components/stage-link";
 import { storyStore } from "@/components/story-store";
 import { startEngine } from "@/engine/engine";
-import { layoutFor } from "@/engine/layout";
+import { layoutFor, roomCamera } from "@/engine/layout";
 import type { Engine, EngineFrame, EngineOptions } from "@/engine/types";
 import { INITIAL_STORY, type StoryState } from "@/lib/story";
 import { CanvasStage } from "./canvas-stage";
@@ -68,6 +68,8 @@ const FRAME: EngineFrame = {
   s: 0,
   layout: LAYOUT,
   cam: LAYOUT.night,
+  room: roomCamera(LAYOUT, 0, false),
+  clock: { label: "Friday 9:00 pm", face: "9:00" },
   view: { width: 1440, height: 900, shownWidth: 1440, shownHeight: 900 },
   pointer: [0, 0],
 };

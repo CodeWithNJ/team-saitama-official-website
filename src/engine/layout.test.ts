@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   CELL,
+  chairPoint,
   facadeCamera,
   layoutFor,
+  roomCamera,
   WINDOW_CELLS,
   windowRect,
 } from "@/engine/layout";
-import type { Camera, StageView } from "@/engine/types";
+import type { Camera, RoomView, StageView } from "@/engine/types";
+import { memberIndex, roomFocus } from "@/lib/story";
 
 describe("layoutFor", () => {
   it("uses the wide arrangement at 1440x900", () => {
@@ -218,5 +221,283 @@ describe("windowRect", () => {
     const py = (uv[1] - 0.5) / cam.z + cam.y + (pointer[1] * -0.003) / cam.z;
     expect(px).toBeCloseTo(2 * 0.215 - 0.088, 10);
     expect(py).toBeCloseTo(-0.045 - 1.5 * 0.2 + 0.071, 10);
+  });
+});
+
+/** The team scene's progress at step `t`: 0 is the wide view, 1 to 5 the people. */
+const q1At = (t: number) => t / 5.999;
+
+function expectRoom(
+  actual: RoomView,
+  [x, y, z, who, focus]: readonly [number, number, number, number, number],
+) {
+  expectCamera(actual.cam, { x, y, z });
+  expect(actual.who).toBeCloseTo(who, 6);
+  expect(actual.focus).toBeCloseTo(focus, 6);
+}
+
+// Worked by hand from `_e`: x, y, z for the wide view and each person.
+// Wide: z = 941 * 0.985, then 505, which is 808 px across. The first person's
+// 205 + 0.23 * 808 = 390.84 is held at the painting's edge, 404.
+const WIDE_VIEWS = [
+  [836, 477.5575, 926.885],
+  [404, 545, 505],
+  [697.84, 545, 505],
+  [626.32, 545, 505],
+  [937.32, 545, 505],
+  [1218.32, 545, 505],
+] as const;
+// Tall: z = 941 * 0.97, which is 421.777607 px across, then 690.
+// The wide view is given where its pan ends.
+const TALL_VIEWS = [
+  [1429.111197, 470, 912.77],
+  [205, 618, 690],
+  [512, 618, 690],
+  [796, 618, 690],
+  [1107, 618, 690],
+  [1388, 618, 690],
+] as const;
+
+describe("roomCamera", () => {
+  it.each([true, false])("starts on the wide view, still %s", (still) => {
+    expectRoom(roomCamera(WIDE, 0, still), [...WIDE_VIEWS[0], 0, 0]);
+    expectRoom(roomCamera(TALL, 0, still), [230.888803, 470, 912.77, 0, 0]);
+  });
+
+  it.each([true, false])("pans along the desk when tall, still %s", (still) => {
+    // smootherstep(0.3125 * 1.6) = 0.5.
+    expectRoom(roomCamera(TALL, q1At(0.3125), still), [830, 470, 912.77, 0, 0]);
+    expectRoom(roomCamera(WIDE, q1At(0.3125), still), [...WIDE_VIEWS[0], 0, 0]);
+  });
+
+  it("holds the end of the pan until the cut when still", () => {
+    for (const t of [0.625, 0.7, 0.7599])
+      expectRoom(roomCamera(TALL, q1At(t), true), [...TALL_VIEWS[0], 0, 0]);
+  });
+
+  it.each([1, 2, 3, 4, 5])("rests on person %i", (n) => {
+    for (const still of [true, false]) {
+      const q1 = q1At(n + 0.3);
+      expectRoom(roomCamera(WIDE, q1, still), [...WIDE_VIEWS[n], n - 1, 1]);
+      expectRoom(roomCamera(TALL, q1, still), [...TALL_VIEWS[n], n - 1, 1]);
+    }
+  });
+
+  it("is halfway to the first person at t = 0.76, without pulling back", () => {
+    expectRoom(
+      roomCamera(WIDE, q1At(0.76), false),
+      [620, 511.27875, 715.9425, 0, 0.5],
+    );
+    expectRoom(
+      roomCamera(TALL, q1At(0.76), false),
+      [817.055598, 544, 801.385, 0, 0.5],
+    );
+  });
+
+  it("pulls back by 34 halfway between two people", () => {
+    expectRoom(roomCamera(WIDE, q1At(1.76), false), [550.92, 545, 539, 0.5, 1]);
+    expectRoom(roomCamera(TALL, q1At(3.76), false), [951.5, 618, 724, 2.5, 1]);
+    // After the last person it only pulls back.
+    expectRoom(roomCamera(WIDE, q1At(5.76), false), [1218.32, 545, 539, 4, 1]);
+  });
+
+  it("looks at the person roomFocus gives", () => {
+    for (let q1 = 0; q1 <= 1; q1 += 0.01) {
+      expect(roomCamera(WIDE, q1, false)).toMatchObject(roomFocus(q1));
+    }
+  });
+
+  it("fits narrow and very wide windows inside the painting", () => {
+    // Aspect 4: 1672 / 4 = 418 px high, the full width of the painting.
+    const panorama = layoutFor(4000, 1000);
+    expectRoom(roomCamera(panorama, q1At(1.3), false), [836, 545, 418, 0, 1]);
+    expectRoom(roomCamera(panorama, 0, false), [836, 505, 411.73, 0, 0]);
+    // Aspect 0.6: 330 / 0.6 = 550 px high, 330 across.
+    expectRoom(
+      roomCamera(layoutFor(600, 1000), q1At(1.3), false),
+      [205, 590, 550, 0, 1],
+    );
+  });
+
+  describe("still", () => {
+    it.each([
+      { name: "wide", layout: WIDE, views: WIDE_VIEWS },
+      { name: "tall", layout: TALL, views: TALL_VIEWS },
+    ])("cuts when the text changes, $name", ({ layout, views }) => {
+      for (let n = 1; n <= 5; n++) {
+        const before = roomCamera(layout, q1At(n - 0.2401), true);
+        const after = roomCamera(layout, q1At(n - 0.2399), true);
+        expectRoom(before, [
+          ...views[n - 1],
+          Math.max(0, n - 2),
+          n === 1 ? 0 : 1,
+        ]);
+        expectRoom(after, [...views[n], n - 1, 1]);
+      }
+    });
+
+    it("always shows the person the text is about", () => {
+      for (let i = 0; i <= 2000; i++) {
+        const q1 = i / 2000;
+        const member = memberIndex({
+          s: 1,
+          q: [1, q1, 0, 0, 0, 0],
+          fade: [0, 1, 1, 1, 1, 1],
+        });
+        const { who, focus } = roomCamera(WIDE, q1, true);
+        expect(focus ? who : -1).toBe(member);
+      }
+    });
+  });
+});
+
+describe("chairPoint", () => {
+  const wide: StageView = {
+    width: 1440,
+    height: 900,
+    shownWidth: 1440,
+    shownHeight: 900,
+  };
+  const tall: StageView = {
+    width: 390,
+    height: 844,
+    shownWidth: 390,
+    shownHeight: 844,
+  };
+  const still = [0, 0] as const;
+
+  function expectPoint(
+    actual: ReturnType<typeof chairPoint>,
+    [x, y, scaleX, scaleY, opacity]: readonly [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ],
+  ) {
+    expect(actual.x).toBeCloseTo(x, 4);
+    expect(actual.y).toBeCloseTo(y, 4);
+    expect(actual.scaleX).toBeCloseTo(scaleX, 6);
+    expect(actual.scaleY).toBeCloseTo(scaleY, 6);
+    expect(actual.opacity).toBeCloseTo(opacity, 6);
+  }
+
+  it("sits on the middle chair in the wide view at 1440x900", () => {
+    // 900 / 926.885 per painting pixel; the drift is under 0.001 px here.
+    expectPoint(
+      chairPoint(2, {
+        s: 1,
+        layout: WIDE,
+        room: roomCamera(WIDE, 0, false),
+        pointer: still,
+        view: wide,
+      }),
+      [704.464092, 681.525959, 0.970994, 0.970994, 1],
+    );
+  });
+
+  it("sits on the first chair in the wide view at 390x844", () => {
+    // The camera is at the left end of its pan: 230.888803, 470, 912.77.
+    expectPoint(
+      chairPoint(0, {
+        s: 1,
+        layout: TALL,
+        room: roomCamera(TALL, 0, false),
+        pointer: still,
+        view: tall,
+      }),
+      [97.243267, 649.465846, 0.924658, 0.924658, 1],
+    );
+  });
+
+  it("drifts with the camera and pointer up close at 1440x900", () => {
+    // Camera 697.84, 545, 505, so the drift is whole:
+    // x = 442 - 0.36 * (-138.16 * 0.045 + 6) = 442.078192
+    // y = 716 - 0.36 * (75 * 0.03 - 3) = 716.27, both times 900 / 505.
+    expectPoint(
+      chairPoint(1, {
+        s: 1,
+        layout: WIDE,
+        room: roomCamera(WIDE, q1At(2.3), false),
+        pointer: [1, -1],
+        view: wide,
+      }),
+      [264.186877, 755.233663, 1.782178, 1.782178, 1],
+    );
+  });
+
+  it("drifts with the camera and pointer up close at 390x844", () => {
+    // Camera 512, 618, 690; (941 / 690 - 1) / 0.4 = 0.909420, so 97.7% of the drift.
+    expectPoint(
+      chairPoint(1, {
+        s: 1,
+        layout: TALL,
+        room: roomCamera(TALL, q1At(2.3), false),
+        pointer: [-0.5, 0.5],
+        view: tall,
+      }),
+      [116.939088, 539.317292, 1.223188, 1.223188, 0],
+    );
+  });
+
+  it("stretches with the shown size, drift included", () => {
+    // The up-close values at 1440x900, times 1425 / 1440 and 1080 / 900.
+    expectPoint(
+      chairPoint(1, {
+        s: 1,
+        layout: WIDE,
+        room: roomCamera(WIDE, q1At(2.3), false),
+        pointer: [1, -1],
+        view: { ...wide, shownWidth: 1425, shownHeight: 1080 },
+      }),
+      [261.43493, 906.280396, 1.763614, 2.138614, 1],
+    );
+  });
+
+  it("fades in from stage 0.84 and out by 1.5", () => {
+    const opacity = (s: number) =>
+      chairPoint(0, {
+        s,
+        layout: WIDE,
+        room: roomCamera(WIDE, 0, false),
+        pointer: still,
+        view: wide,
+      }).opacity;
+    expect(opacity(0)).toBe(0);
+    expect(opacity(0.84)).toBe(0);
+    expect(opacity(0.89)).toBeCloseTo(0.45, 6);
+    expect(opacity(1)).toBe(1);
+    expect(opacity(1.3)).toBeCloseTo(0.6, 6);
+    expect(opacity(1.5)).toBe(0);
+    expect(opacity(3)).toBe(0);
+  });
+
+  it("dims the others on wide screens and hides every name on tall ones", () => {
+    const opacities = (layout: typeof WIDE, view: StageView, t: number) =>
+      [0, 1, 2, 3, 4].map((index) =>
+        chairPoint(index, {
+          s: 1,
+          layout,
+          room: roomCamera(layout, q1At(t), false),
+          pointer: still,
+          view,
+        }).opacity.toFixed(4),
+      );
+    expect(opacities(WIDE, wide, 2.3)).toEqual([
+      "0.2200",
+      "1.0000",
+      "0.2200",
+      "0.2200",
+      "0.2200",
+    ]);
+    // Halfway between the first two: 1 - 0.78 * 0.5.
+    expect(opacities(WIDE, wide, 1.76).slice(0, 3)).toEqual([
+      "0.6100",
+      "0.6100",
+      "0.2200",
+    ]);
+    expect(opacities(TALL, tall, 2.3)).toEqual(Array(5).fill("0.0000"));
+    expect(opacities(TALL, tall, 0.76)).toEqual(Array(5).fill("0.5000"));
   });
 });

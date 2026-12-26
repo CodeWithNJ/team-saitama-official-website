@@ -1,5 +1,6 @@
 import { BuildSection } from "@/components/build-section";
 import { CanvasStage } from "@/components/canvas-stage";
+import { ChairNames } from "@/components/chair-names";
 import { Contact } from "@/components/contact";
 import { Hero } from "@/components/hero";
 import { LitWindows } from "@/components/lit-windows";
@@ -16,6 +17,7 @@ export default function Home() {
       <CanvasStage />
       <SiteHeader />
       <LitWindows />
+      <ChairNames />
       <main>
         <Hero />
         <Team />

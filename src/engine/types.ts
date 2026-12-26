@@ -7,6 +7,9 @@ export type Slot = 0 | 1 | 2 | 3 | 4 | 5;
 export type Camera = { x: number; y: number; z: number };
 export type Cell = readonly [number, number];
 
+/** Where the desk scene looks. x, y and z are in pixels of the 1672x941 painting, y down; z is the height in view. */
+export type RoomView = { cam: Camera; who: number; focus: number };
+
 /** `i0`: everything that depends on the viewport. */
 export type Layout = {
   /** Aspect, width / height. */
@@ -47,6 +50,8 @@ export type SceneFrame = {
   layout: Layout;
   /** Hover glow per lit window, 0 to 1. */
   lamp: readonly number[];
+  /** Time on the desk clock, "9:00": the `clock.face` sent with this frame. */
+  face: string;
 };
 
 export type Uniforms = Readonly<Record<string, WebGLUniformLocation | null>>;
@@ -78,12 +83,16 @@ export type Scene = {
   create(context: SceneContext): SceneInstance;
 };
 
-/** Sent before each drawn frame. 005 adds the room camera and clock face. */
+/** Sent before each drawn frame. */
 export type EngineFrame = {
   s: number;
   layout: Layout;
   /** The night facade's camera for this frame, the one slot 0 is drawn with. */
   cam: Camera;
+  /** The desk scene's view for this frame, the one slot 1 is drawn with. */
+  room: RoomView;
+  /** Story time: `label` for the header, `face` for the desk clock. */
+  clock: { label: string; face: string };
   view: StageView;
   /** Smoothed pointer, -1 to 1. y points down. */
   pointer: readonly [number, number];

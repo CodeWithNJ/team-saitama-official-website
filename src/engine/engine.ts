@@ -24,7 +24,7 @@ import {
   sizeTargets,
   type Program,
 } from "@/engine/gl";
-import { facadeCamera, layoutFor } from "@/engine/layout";
+import { facadeCamera, layoutFor, roomCamera } from "@/engine/layout";
 import { SCENES, SLOTS } from "@/engine/scenes";
 import { PLACEHOLDER } from "@/engine/scenes/placeholder";
 import { GLASS } from "@/engine/shaders/glass";
@@ -40,6 +40,7 @@ import type {
   Uniforms,
 } from "@/engine/types";
 import { createWipe } from "@/engine/wipe";
+import { clockHours, formatClock } from "@/lib/clock";
 import { clamp } from "@/lib/math";
 import type { PerScene } from "@/lib/story";
 
@@ -226,8 +227,12 @@ export function startEngine(
     gl.viewport(0, 0, width, height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  /** `xe`: draw one slot into `framebuffer`. */
-  const drawSlot = (slot: Slot, framebuffer: WebGLFramebuffer): void => {
+  /** `xe`: draw one slot into `framebuffer`, with `face` on the desk clock. */
+  const drawSlot = (
+    slot: Slot,
+    framebuffer: WebGLFramebuffer,
+    face: string,
+  ): void => {
     const key = keyFor(slot);
     const entry = programs[key];
     if (!entry) return;
@@ -249,6 +254,7 @@ export function startEngine(
         q: current.q,
         layout,
         lamp,
+        face,
       });
     }
     draw(framebuffer);
@@ -294,20 +300,25 @@ export function startEngine(
 
     const blend = blendFor(current.s, linked, fallback);
     if (blend.again) dirty = true;
+    const room = roomCamera(layout, current.q[1], still);
+    // One clock for the header and the desk, so they always agree.
+    const clock = formatClock(clockHours(blend.s, room));
     onFrame?.({
       s: blend.s,
       layout,
       // From the story the scenes draw with, so buttons and picture agree.
       cam: facadeCamera(0, { s: current.s, q5: current.q[5], still }, layout),
+      room,
+      clock,
       view,
       pointer: soft,
     });
-    drawSlot(blend.a, targets[0].framebuffer);
+    drawSlot(blend.a, targets[0].framebuffer, clock.face);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, targets[0].texture);
     gl.generateMipmap(gl.TEXTURE_2D);
     if (blend.transition) {
-      drawSlot(blend.b, targets[1].framebuffer);
+      drawSlot(blend.b, targets[1].framebuffer, clock.face);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, targets[1].texture);
       gl.generateMipmap(gl.TEXTURE_2D);

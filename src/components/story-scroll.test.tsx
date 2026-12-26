@@ -2,8 +2,10 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SiteHeader } from "@/components/site-header";
+import { stageLink } from "@/components/stage-link";
 import { storyStore } from "@/components/story-store";
 import { site } from "@/content/site";
+import { layoutFor, roomCamera } from "@/engine/layout";
 import { INITIAL_STORY } from "@/lib/story";
 import { StoryScroll } from "./story-scroll";
 
@@ -63,6 +65,22 @@ function scrollTo(y: number) {
   });
 }
 
+/** The canvas draws a frame showing `label`. */
+function drawFrame(label: string) {
+  const layout = layoutFor(1440, VH);
+  act(() =>
+    stageLink.publish({
+      s: 1,
+      layout,
+      cam: layout.night,
+      room: roomCamera(layout, 0, false),
+      clock: { label, face: label.split(" ")[1] },
+      view: { width: 1440, height: VH, shownWidth: 1440, shownHeight: VH },
+      pointer: [0, 0],
+    }),
+  );
+}
+
 let reducedMotion = false;
 let motionListeners: Array<() => void> = [];
 
@@ -90,6 +108,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stageLink.connect(null);
   vi.unstubAllGlobals();
   storyStore.set(INITIAL_STORY);
 });
@@ -170,6 +189,62 @@ describe("StoryScroll", () => {
     act(() => {
       motionListeners.forEach((listener) => listener());
     });
+    expect(clock()).toHaveTextContent("Friday 9:00 pm");
+  });
+
+  it("shows the canvas's time while it draws, not its own", () => {
+    renderPage();
+    stageLink.connect({ hover: vi.fn() });
+    // Connected, but nothing is drawn yet.
+    scrollTo(VH);
+    expect(clock()).toHaveTextContent("Friday 9:30 pm");
+
+    drawFrame("Friday 9:15 pm");
+    expect(clock()).toHaveTextContent("Friday 9:15 pm");
+    // The smoothed picture is behind the page, and the header waits for it.
+    scrollTo(2.7 * VH);
+    expect(storyStore.get().s).toBeCloseTo(1);
+    expect(clock()).toHaveTextContent("Friday 9:15 pm");
+    drawFrame("Friday 10:30 pm");
+    expect(clock()).toHaveTextContent("Friday 10:30 pm");
+  });
+
+  it("goes back to its own time once the canvas stops", () => {
+    renderPage();
+    stageLink.connect({ hover: vi.fn() });
+    drawFrame("Saturday 2:15 am");
+    stageLink.connect(null);
+    scrollTo(VH);
+    expect(clock()).toHaveTextContent("Friday 9:30 pm");
+  });
+
+  it("writes the clock only when the time changes", async () => {
+    renderPage();
+    stageLink.connect({ hover: vi.fn() });
+    drawFrame("Friday 10:30 pm");
+    const observer = new MutationObserver(() => {});
+    observer.observe(clock()!, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    drawFrame("Friday 10:30 pm");
+    expect(observer.takeRecords()).toHaveLength(0);
+    drawFrame("Friday 10:45 pm");
+    expect(observer.takeRecords()).not.toHaveLength(0);
+    observer.disconnect();
+  });
+
+  it("stops following the canvas when it unmounts", () => {
+    const { rerender } = renderPage();
+    stageLink.connect({ hover: vi.fn() });
+    rerender(
+      <>
+        <SiteHeader />
+        <Scenes />
+      </>,
+    );
+    drawFrame("Saturday 2:15 am");
     expect(clock()).toHaveTextContent("Friday 9:00 pm");
   });
 

@@ -202,8 +202,21 @@ describe("server HTML", () => {
     const page = serverPage();
     const layer = page.querySelector(".lit");
     expect(layer?.previousElementSibling?.tagName).toBe("HEADER");
-    expect(layer?.nextElementSibling?.tagName).toBe("MAIN");
+    const chairs = layer?.nextElementSibling;
+    expect(chairs).toHaveClass("chairs");
+    expect(chairs?.nextElementSibling?.tagName).toBe("MAIN");
     expect(layer?.querySelectorAll("button")).toHaveLength(members.length);
+  });
+
+  it("has the chair names, out of the tab order and hidden from screen readers", () => {
+    const names = [...serverPage().querySelectorAll(".chairs button")];
+    expect(names.map((name) => name.textContent)).toEqual(
+      members.map((member) => member.shortName),
+    );
+    for (const name of names) {
+      expect(name).toHaveAttribute("aria-hidden", "true");
+      expect(name).toHaveAttribute("tabindex", "-1");
+    }
   });
 
   it("has the header clock, hidden from screen readers", () => {

@@ -11,7 +11,7 @@ Each folder is one Linear ticket in the project "SaiTama Official Website". How 
 | [003 Canvas engine](003-canvas-engine/spec.md)              | NJ-7   | 002        | In review |
 | [004 Building scene](004-facade-scene/spec.md)              | NJ-10  | 003        | In review |
 | [005 Desk scene](005-room-scene/spec.md)                    | NJ-11  | 003        | In review |
-| [006 Street scene](006-street-scene/spec.md)                | NJ-12  | 003        | To do     |
+| [006 Street scene](006-street-scene/spec.md)                | NJ-12  | 003        | In review |
 | [007 Call scene](007-call-scene/spec.md)                    | NJ-13  | 003        | To do     |
 | [008 Notebook scene](008-notebook-scene/spec.md)            | NJ-14  | 003        | To do     |
 | [009 Rain sound](009-rain-sound/spec.md)                    | NJ-8   | 002        | In review |

@@ -366,20 +366,32 @@ export function startEngine(
     }
   };
 
-  /** `we`: the pointer moves the view a little, and wipes the street's glass. */
-  const onPointerMove = (event: PointerEvent): void => {
-    pointer[0] = (event.clientX / window.innerWidth) * 2 - 1;
-    pointer[1] = (event.clientY / window.innerHeight) * 2 - 1;
+  /** Wipes the street's glass at a point of the viewport. Never in still mode. */
+  const wipeAt = (x: number, y: number): void => {
+    if (still) return;
     if (Math.abs(current.s - 2) < 0.45) {
-      wipe.paint(
-        event.clientX / window.innerWidth,
-        event.clientY / window.innerHeight,
-      );
-      dirty = true;
+      // By the canvas's shown size: a phone's address bar changes innerHeight.
+      wipe.paint(x / view.shownWidth, y / view.shownHeight);
     } else {
       wipe.reset();
     }
   };
+  /** `we`: the pointer moves the view a little, and a mouse or pen wipes. */
+  const onPointerMove = (event: PointerEvent): void => {
+    pointer[0] = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer[1] = (event.clientY / window.innerHeight) * 2 - 1;
+    if (event.pointerType !== "touch") wipeAt(event.clientX, event.clientY);
+  };
+  /**
+   * A finger wipes from here: the browser cancels its pointer once the page
+   * scrolls, but touchmove keeps coming.
+   */
+  const onTouchMove = (event: TouchEvent): void => {
+    const touch = event.touches[0];
+    if (touch) wipeAt(touch.clientX, touch.clientY);
+  };
+  /** Each touch is its own stroke, not joined to the last one. */
+  const onTouchStart = (): void => wipe.reset();
   /** The objects left are dead: stop drawing, so the page falls back to 001. */
   const onContextLost = (event: Event): void => {
     event.preventDefault();
@@ -393,6 +405,8 @@ export function startEngine(
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("touchstart", onTouchStart);
+    window.removeEventListener("touchmove", onTouchMove);
     canvas.removeEventListener("webglcontextlost", onContextLost);
     pending.forEach((image) => {
       image.src = "";
@@ -416,6 +430,8 @@ export function startEngine(
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
     canvas.addEventListener("webglcontextlost", onContextLost);
     frameId = requestAnimationFrame(frame);
   } catch (error) {

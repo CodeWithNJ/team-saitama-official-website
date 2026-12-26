@@ -45,7 +45,7 @@ const name = (index: number) =>
   screen.getByText<HTMLButtonElement>(members[index].shortName);
 const publish = (frame: EngineFrame) => act(() => stageLink.publish(frame));
 
-const engine = { hover: vi.fn() };
+const engine = { hover: vi.fn(), sketch: vi.fn() };
 
 beforeEach(() => {
   engine.hover.mockReset();

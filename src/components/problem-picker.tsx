@@ -1,8 +1,9 @@
 "use client";
 
 import { motion, useReducedMotion, type Variants } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Problem } from "@/content/types";
+import { stageLink } from "@/components/stage-link";
 import { useStory } from "@/components/story-store";
 import {
   EASE,
@@ -52,6 +53,17 @@ export function ProblemPicker({ problems }: { problems: readonly Problem[] }) {
     return () => clearInterval(timer);
   }, [onScreen, picked, reduced, problems.length]);
 
+  // One effect for both triggers, so a change of either sends one sketch.
+  // Leaving the scene only updates what was last seen.
+  const seen = useRef({ chosen: 0, onScreen: false });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { chosen, onScreen };
+    if (chosen !== before.chosen || (onScreen && !before.onScreen)) {
+      stageLink.sketch(chosen);
+    }
+  }, [chosen, onScreen]);
+
   return (
     <>
       <ul className="picks">
@@ -62,6 +74,8 @@ export function ProblemPicker({ problems }: { problems: readonly Problem[] }) {
               aria-pressed={index === chosen}
               onClick={() => {
                 setPicked(true);
+                // Choosing the same problem changes no state, so ask here.
+                if (index === chosen) stageLink.sketch(index);
                 setChosen(index);
               }}
             >

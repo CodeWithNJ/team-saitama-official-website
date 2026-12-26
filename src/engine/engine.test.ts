@@ -8,14 +8,15 @@ import type {
   SceneName,
 } from "@/engine/types";
 
-// Paintings resolve when a test says so; the registry starts empty.
+// Paintings resolve when a test says so; every slot gets a stand-in scene.
 const hoisted = vi.hoisted(() => ({
   decodes: [] as {
     url: string;
     image: { src: string };
     resolve: (bitmap: ImageBitmap) => void;
   }[],
-  scenes: {} as Partial<Record<SceneName, Scene>>,
+  // Filled before each test.
+  scenes: {} as Record<SceneName, Scene>,
 }));
 
 vi.mock("@/engine/assets", async (importOriginal) => {
@@ -40,6 +41,7 @@ import { startEngine } from "@/engine/engine";
 import { drawingSize } from "@/engine/gl";
 import { facadeCamera, layoutFor, roomCamera } from "@/engine/layout";
 
+const SCENE_NAMES = ["facade", "room", "street", "call", "desk"] as const;
 const ZEROS = [0, 0, 0, 0, 0, 0] as const;
 const UNIFORMS = [
   "T",
@@ -62,7 +64,9 @@ type Call = { name: string; args: unknown[] };
 type Handle = { kind: string; id: number; name?: string };
 
 /** A WebGL2 context that records every call and every object it makes. */
-function fakeGL(options: { link?: boolean } = {}) {
+function fakeGL(
+  options: { link?: boolean; compiling?: (program: Handle) => boolean } = {},
+) {
   const calls: Call[] = [];
   const created = new Set<Handle>();
   const deleted = new Set<Handle>();
@@ -74,7 +78,9 @@ function fakeGL(options: { link?: boolean } = {}) {
       name === "KHR_parallel_shader_compile"
         ? { COMPLETION_STATUS_KHR: constant("COMPLETION_STATUS_KHR") }
         : null,
-    getProgramParameter: (_program, pname) => {
+    getProgramParameter: (program, pname) => {
+      if (pname === constant("COMPLETION_STATUS_KHR"))
+        return !options.compiling?.(program as Handle);
       if (pname === constant("ACTIVE_UNIFORMS")) return UNIFORMS.length;
       if (pname === constant("LINK_STATUS")) return options.link ?? true;
       return true;
@@ -206,8 +212,7 @@ beforeEach(() => {
   hidden = false;
   listeners = new Map();
   hoisted.decodes.length = 0;
-  for (const key of Object.keys(hoisted.scenes) as SceneName[])
-    delete hoisted.scenes[key];
+  for (const name of SCENE_NAMES) fakeScene(name);
   onFail.mockReset();
   gl = fakeGL();
   webgl2 = gl;
@@ -513,8 +518,7 @@ describe("startEngine", () => {
   it.each([true, false])(
     "sends one clock and room view for the page and the scenes, still %s",
     async (still) => {
-      const names = ["facade", "room", "street", "call", "desk"] as const;
-      const scenes = names.map(fakeScene);
+      const scenes = SCENE_NAMES.map((name) => fakeScene(name));
       const onFrame = vi.fn<(frame: EngineFrame) => void>();
       const engine = startEngine(canvas(), { still, onFail, onFrame });
       await loadPaintings();
@@ -807,21 +811,135 @@ describe("startEngine", () => {
 
   it("binds a registered scene's textures in order and lets it set its own", async () => {
     const scene = fakeScene("facade");
+    const room = fakeScene("room");
     const engine = startEngine(canvas(), { still: false, onFail });
     await loadPaintings();
     tick();
     expect(scene.draw).toHaveBeenCalledTimes(1);
+    expect(room.draw).not.toHaveBeenCalled();
     expect(scene.draw.mock.calls[0][1]).toMatchObject({ slot: 0, s: 0 });
     expect(gl.uniform("t_city").at(-1)?.args[1]).toBe(0);
     expect(gl.uniform("t_sign").at(-1)?.args[1]).toBe(1);
-    // Slot 1 has no scene: it draws the placeholder.
+    // Between two slots, both scenes draw.
     engine.snap(0.5, ZEROS);
     tick();
     expect(scene.draw).toHaveBeenCalledTimes(2);
+    expect(room.draw).toHaveBeenCalledTimes(1);
+    expect(room.draw.mock.calls[0][1]).toMatchObject({ slot: 1 });
     expect(drawn()).toBe(2 + 3);
     engine.stop();
     expect(scene.disposed).toHaveBeenCalledTimes(1);
     expect([...gl.created].filter((h) => !gl.deleted.has(h))).toEqual([]);
+  });
+
+  it("draws slots 0 and 5 with one facade", async () => {
+    const facade = fakeScene("facade");
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    tick();
+    engine.snap(5, ZEROS);
+    tick();
+    expect(facade.contexts).toHaveLength(1);
+    expect(facade.draw.mock.calls.map((call) => call[1].slot)).toEqual([0, 5]);
+    // The glass and five scenes, not six.
+    tick(10);
+    expect(gl.count("createProgram")).toBe(6);
+    engine.stop();
+    expect(facade.disposed).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the nearest scene alone while its neighbour still links", async () => {
+    // The glass, the nearest scene, then the others: hold back the others.
+    const programs: Handle[] = [];
+    let holding = true;
+    gl = fakeGL({
+      compiling: (program) => {
+        if (!programs.includes(program)) programs.push(program);
+        return holding && programs.indexOf(program) > 1;
+      },
+    });
+    webgl2 = gl;
+    const facade = fakeScene("facade");
+    const room = fakeScene("room");
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    engine.snap(0.6, ZEROS);
+    tick();
+    expect(room.draw).toHaveBeenCalledTimes(1);
+    expect(facade.draw).not.toHaveBeenCalled();
+    expect(drawn()).toBe(2);
+    expect(gl.uniform("k").at(-1)?.args[1]).toBe(0);
+
+    holding = false;
+    tick();
+    expect(room.draw).toHaveBeenCalledTimes(2);
+    expect(facade.draw).toHaveBeenCalledTimes(1);
+    expect(drawn()).toBe(2 + 3);
+    expect(gl.uniform("k").at(-1)?.args[1]).toBeCloseTo(0.6, 6);
+    engine.stop();
+  });
+
+  describe("sketch", () => {
+    it("reaches the desk with the index and the current time", async () => {
+      const room = fakeScene("room");
+      const desk = fakeScene("desk");
+      const engine = startEngine(canvas(), { still: false, onFail });
+      await loadPaintings();
+      engine.snap(4, ZEROS);
+      tick(5);
+      const time = desk.draw.mock.lastCall?.[1].time;
+      expect(time).toBeGreaterThan(0);
+      expect(desk.sketch).not.toHaveBeenCalled();
+
+      engine.sketch(3);
+      expect(desk.sketch.mock.calls).toEqual([[3, time]]);
+      expect(room.sketch).not.toHaveBeenCalled();
+      // The same clock the scene draws with next.
+      tick();
+      expect(desk.draw.mock.lastCall?.[1].time).toBeCloseTo(time + 0.016, 6);
+      engine.stop();
+    });
+
+    it("draws one more frame in still mode", async () => {
+      const desk = fakeScene("desk");
+      const engine = startEngine(canvas(), { still: true, onFail });
+      await loadPaintings();
+      engine.snap(4, ZEROS);
+      tick(5);
+      expect(desk.draw).toHaveBeenCalledTimes(1);
+
+      engine.sketch(2);
+      tick(5);
+      expect(desk.sketch.mock.calls).toEqual([[2, 40]]);
+      expect(desk.draw).toHaveBeenCalledTimes(2);
+      engine.stop();
+    });
+
+    it("is harmless when the desk has no sketch", async () => {
+      fakeScene("desk", false);
+      const engine = startEngine(canvas(), { still: false, onFail });
+      await loadPaintings();
+      engine.snap(4, ZEROS);
+      expect(() => engine.sketch(1)).not.toThrow();
+      const before = drawn();
+      tick();
+      expect(drawn()).toBeGreaterThan(before);
+      engine.stop();
+      expect(onFail).not.toHaveBeenCalled();
+    });
+
+    it("does nothing after stop", async () => {
+      const desk = fakeScene("desk");
+      const engine = startEngine(canvas(), { still: false, onFail });
+      await loadPaintings();
+      tick();
+      engine.stop();
+      const before = gl.calls.length;
+      expect(() => engine.sketch(1)).not.toThrow();
+      tick(3);
+      expect(desk.sketch).not.toHaveBeenCalled();
+      expect(gl.calls).toHaveLength(before);
+    });
   });
 
   it("drops the resolution when frames are slow", async () => {
@@ -851,9 +969,10 @@ function touch(type: string, clientX: number, clientY: number) {
 }
 
 /** Registers a scene that sets a texture of its own when created. */
-function fakeScene(name: SceneName) {
+function fakeScene(name: SceneName, sketches = true) {
   const draw = vi.fn();
   const disposed = vi.fn();
+  const sketch = vi.fn<(index: number, time: number) => void>();
   const contexts: SceneContext[] = [];
   hoisted.scenes[name] = {
     name,
@@ -862,10 +981,10 @@ function fakeScene(name: SceneName) {
     create(context: SceneContext) {
       contexts.push(context);
       context.setTexture("sign", document.createElement("canvas"), true);
-      return { draw, dispose: disposed };
+      return { draw, dispose: disposed, ...(sketches && { sketch }) };
     },
   };
-  return { draw, disposed, contexts };
+  return { draw, disposed, contexts, sketch };
 }
 
 /** Copies the lamps at each draw: the engine reuses one array. */

@@ -70,6 +70,12 @@ export type SceneContext = {
 export type SceneInstance = {
   /** Sets this scene's own uniforms. The engine has already set T, R, M, flash and bound `textures`. */
   draw(uniforms: Uniforms, frame: SceneFrame): void;
+  /**
+   * Starts the sketch for a problem, 0 to 4, on a new page. Only the desk has
+   * it. `time` is the shader time `T` now, the clock `SceneFrame.time` goes on
+   * from.
+   */
+  sketch?(index: number, time: number): void;
   dispose(): void;
 };
 
@@ -112,5 +118,7 @@ export type Engine = {
   snap(s: number, q: PerScene<number>): void;
   /** Lit window under the pointer or focus, -1 for none. */
   hover(index: number): void;
+  /** Draws the sketch for a problem, 0 to 4, on a new page. */
+  sketch(index: number): void;
   stop(): void;
 };

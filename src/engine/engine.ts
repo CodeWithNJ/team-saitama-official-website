@@ -1,6 +1,6 @@
 // The engine `a0` of the reference, without its five scenes: programs,
 // paintings, the two scene targets, the frame loop `Se` and the glass pass.
-// Scenes plug in through SCENES; a slot without one draws the night placeholder.
+// Scenes plug in through SCENES.
 import { ART, WAVES, decodeArt, type ArtName } from "@/engine/assets";
 import {
   GOVERNOR_START,
@@ -26,12 +26,10 @@ import {
 } from "@/engine/gl";
 import { facadeCamera, layoutFor, roomCamera } from "@/engine/layout";
 import { SCENES, SLOTS } from "@/engine/scenes";
-import { PLACEHOLDER } from "@/engine/scenes/placeholder";
 import { GLASS } from "@/engine/shaders/glass";
 import type {
   Engine,
   EngineOptions,
-  Scene,
   SceneContext,
   SceneInstance,
   SceneName,
@@ -49,7 +47,7 @@ const STILL_TIME = 40;
 /** For canvas text when `body` has no computed font. */
 const FALLBACK_FONT = "sans-serif";
 
-type ProgramKey = "glass" | "placeholder" | SceneName;
+type ProgramKey = "glass" | SceneName;
 
 /** Throws when WebGL2 isn't available. */
 export function startEngine(
@@ -71,35 +69,22 @@ export function startEngine(
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
 
   // Programs, made on first use and read once linked.
-  const sources: Partial<Record<ProgramKey, string>> = { glass: GLASS };
-  const registered: Partial<Record<SceneName, Scene>> = {};
-  for (const name of SLOTS) {
-    const scene = SCENES[name];
-    if (scene) {
-      if (registered[name]) continue;
-      registered[name] = scene;
-      sources[name] = scene.fragment;
-    } else {
-      sources.placeholder = PLACEHOLDER;
-    }
-  }
+  const sources: Readonly<Record<ProgramKey, string>> = {
+    glass: GLASS,
+    facade: SCENES.facade.fragment,
+    room: SCENES.room.fragment,
+    street: SCENES.street.fragment,
+    call: SCENES.call.fragment,
+    desk: SCENES.desk.fragment,
+  };
   const keys = Object.keys(sources) as ProgramKey[];
   const programs: Partial<Record<ProgramKey, Program>> = {};
-  const keyFor = (slot: number): "placeholder" | SceneName => {
-    const name = SLOTS[slot];
-    return registered[name] ? name : "placeholder";
-  };
   /** Makes the program if needed; true once it has linked. Throws on a failed link. */
   const ready = (key: ProgramKey): boolean => {
-    let entry = programs[key];
-    if (!entry) {
-      const source = sources[key];
-      if (source === undefined) return false;
-      entry = programs[key] = compileProgram(gl, source);
-    }
+    const entry = (programs[key] ??= compileProgram(gl, sources[key]));
     return programReady(gl, entry, parallel);
   };
-  const linked = (slot: Slot): boolean => !!programs[keyFor(slot)]?.uniforms;
+  const linked = (slot: Slot): boolean => !!programs[SLOTS[slot]]?.uniforms;
 
   // Every GL object the engine owns besides programs. Nothing here throws; the
   // rest of setup is guarded and releases these if it does.
@@ -233,30 +218,27 @@ export function startEngine(
     framebuffer: WebGLFramebuffer,
     face: string,
   ): void => {
-    const key = keyFor(slot);
-    const entry = programs[key];
-    if (!entry) return;
+    const name = SLOTS[slot];
+    const entry = programs[name];
+    const instance = instances[name];
+    if (!entry || !instance) return;
     const uniforms = bindProgram(entry);
-    const scene = key === "placeholder" ? undefined : registered[key];
-    const instance = key === "placeholder" ? undefined : instances[key];
-    if (scene && instance) {
-      scene.textures.forEach((name, unit) => {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, textures.get(name));
-        gl.uniform1i(uniforms[`t_${name}`] ?? null, unit);
-      });
-      instance.draw(uniforms, {
-        slot,
-        time,
-        elapsed,
-        still,
-        s: current.s,
-        q: current.q,
-        layout,
-        lamp,
-        face,
-      });
-    }
+    SCENES[name].textures.forEach((texture, unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, textures.get(texture));
+      gl.uniform1i(uniforms[`t_${texture}`] ?? null, unit);
+    });
+    instance.draw(uniforms, {
+      slot,
+      time,
+      elapsed,
+      still,
+      s: current.s,
+      q: current.q,
+      layout,
+      lamp,
+      face,
+    });
     draw(framebuffer);
   };
 
@@ -268,7 +250,7 @@ export function startEngine(
     firstTime ||= now;
     const fallback = clamp(Math.round(current.s), 0, 5);
     const glassReady = ready("glass");
-    const slotReady = ready(keyFor(fallback));
+    const slotReady = ready(SLOTS[fallback]);
     if (!glassReady || !slotReady || !loaded) return;
     for (const key of keys) {
       if (!ready(key)) {
@@ -423,10 +405,8 @@ export function startEngine(
   try {
     textures.upload("wipe", wipe.canvas);
     first = loadAll();
-    for (const name of SLOTS) {
-      const scene = registered[name];
-      if (scene && !instances[name]) instances[name] = scene.create(context);
-    }
+    // The facade has two slots and one instance.
+    for (const name of SLOTS) instances[name] ??= SCENES[name].create(context);
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -453,6 +433,11 @@ export function startEngine(
     },
     hover(index: number) {
       hovered = index;
+      dirty = true;
+    },
+    sketch(index: number) {
+      if (stopped) return;
+      instances.desk?.sketch?.(index, time);
       dirty = true;
     },
     stop: release,

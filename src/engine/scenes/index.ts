@@ -1,4 +1,5 @@
 import { call } from "@/engine/scenes/call";
+import { desk } from "@/engine/scenes/desk";
 import { facade } from "@/engine/scenes/facade";
 import { room } from "@/engine/scenes/room";
 import { street } from "@/engine/scenes/street";
@@ -14,13 +15,11 @@ export const SLOTS: readonly [
   SceneName,
 ] = ["facade", "room", "street", "call", "desk", "facade"];
 
-/**
- * The registered scenes. A slot whose scene isn't here draws the night
- * placeholder. Specs 004 to 008 each add one entry.
- */
-export const SCENES: Readonly<Partial<Record<SceneName, Scene>>> = {
+/** Every scene by name. A missing one is a type error. */
+export const SCENES: Readonly<Record<SceneName, Scene>> = {
   facade,
   room,
   street,
   call,
+  desk,
 };

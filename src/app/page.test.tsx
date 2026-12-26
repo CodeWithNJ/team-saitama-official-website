@@ -21,6 +21,7 @@ vi.mock("@/engine/engine", () => ({
     go() {},
     snap() {},
     hover() {},
+    sketch() {},
     stop() {},
   }),
 }));

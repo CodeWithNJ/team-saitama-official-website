@@ -13,7 +13,7 @@ Each folder is one Linear ticket in the project "SaiTama Official Website". How 
 | [005 Desk scene](005-room-scene/spec.md)                    | NJ-11  | 003        | In review |
 | [006 Street scene](006-street-scene/spec.md)                | NJ-12  | 003        | In review |
 | [007 Call scene](007-call-scene/spec.md)                    | NJ-13  | 003        | In review |
-| [008 Notebook scene](008-notebook-scene/spec.md)            | NJ-14  | 003        | To do     |
+| [008 Notebook scene](008-notebook-scene/spec.md)            | NJ-14  | 003        | In review |
 | [009 Rain sound](009-rain-sound/spec.md)                    | NJ-8   | 002        | In review |
 | [010 Search and link previews](010-seo-and-sharing/spec.md) | NJ-9   | 001        | In review |
 | [011 Quality pass](011-quality-pass/spec.md)                | NJ-15  | 004 to 010 | To do     |

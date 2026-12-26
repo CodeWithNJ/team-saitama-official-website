@@ -17,6 +17,7 @@ const frame: EngineFrame = {
 
 afterEach(() => {
   stageLink.hover(-1);
+  stageLink.sketch(0);
   stageLink.connect(null);
 });
 
@@ -38,8 +39,8 @@ describe("stageLink", () => {
   });
 
   it("forwards hover to the connected engine", () => {
-    const old = { hover: vi.fn() };
-    const current = { hover: vi.fn() };
+    const old = { hover: vi.fn(), sketch: vi.fn() };
+    const current = { hover: vi.fn(), sketch: vi.fn() };
     stageLink.connect(old);
     stageLink.connect(current);
     stageLink.hover(3);
@@ -49,7 +50,7 @@ describe("stageLink", () => {
   });
 
   it("sends nothing to an engine that was disconnected", () => {
-    const engine = { hover: vi.fn() };
+    const engine = { hover: vi.fn(), sketch: vi.fn() };
     stageLink.connect(engine);
     stageLink.connect(null);
     stageLink.hover(1);
@@ -58,7 +59,7 @@ describe("stageLink", () => {
 
   it("is drawing from an engine's first frame until it disconnects", () => {
     expect(stageLink.drawing()).toBe(false);
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     expect(stageLink.drawing()).toBe(false);
 
     // Already true for whoever receives that first frame.
@@ -74,20 +75,59 @@ describe("stageLink", () => {
   });
 
   it("waits for a new engine's own first frame", () => {
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     stageLink.publish(frame);
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     expect(stageLink.drawing()).toBe(false);
     stageLink.publish(frame);
     expect(stageLink.drawing()).toBe(true);
   });
 
   it("lights the same window again when an engine restarts", () => {
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     stageLink.hover(2);
     stageLink.connect(null);
-    const restarted = { hover: vi.fn() };
+    const restarted = { hover: vi.fn(), sketch: vi.fn() };
     stageLink.connect(restarted);
     expect(restarted.hover).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it("asks a new engine for the first sketch by default", () => {
+    const engine = { hover: vi.fn(), sketch: vi.fn() };
+    stageLink.connect(engine);
+    expect(engine.sketch).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it("forwards every sketch to the connected engine, repeats included", () => {
+    const old = { hover: vi.fn(), sketch: vi.fn() };
+    const current = { hover: vi.fn(), sketch: vi.fn() };
+    stageLink.connect(old);
+    stageLink.connect(current);
+    old.sketch.mockClear();
+    current.sketch.mockClear();
+    stageLink.sketch(3);
+    stageLink.sketch(3);
+    expect(current.sketch.mock.calls).toEqual([[3], [3]]);
+    expect(old.sketch).not.toHaveBeenCalled();
+  });
+
+  it("sends no sketch to an engine that was disconnected", () => {
+    const engine = { hover: vi.fn(), sketch: vi.fn() };
+    stageLink.connect(engine);
+    engine.sketch.mockClear();
+    stageLink.connect(null);
+    stageLink.sketch(1);
+    expect(engine.sketch).not.toHaveBeenCalled();
+  });
+
+  it("draws the last sketch asked for when an engine restarts", () => {
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
+    stageLink.sketch(2);
+    stageLink.connect(null);
+    // Asked for while nothing was connected.
+    stageLink.sketch(4);
+    const restarted = { hover: vi.fn(), sketch: vi.fn() };
+    stageLink.connect(restarted);
+    expect(restarted.sketch).toHaveBeenCalledExactlyOnceWith(4);
   });
 });

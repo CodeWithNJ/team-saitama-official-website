@@ -6,10 +6,13 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
+import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { problems } from "@/content/problems";
+import { stageLink } from "@/components/stage-link";
 import { storyStore } from "@/components/story-store";
+import { SKETCHES } from "@/engine/sketches";
 import { INITIAL_STORY } from "@/lib/story";
 import { PROBLEM_ROTATION_MS } from "@/lib/motion";
 import { ProblemPicker } from "./problem-picker";
@@ -132,6 +135,103 @@ describe("ProblemPicker rotation", () => {
     setStage(4);
     tick(PROBLEM_ROTATION_MS * 5);
     expect(pressedIndex()).toBe(0);
+  });
+});
+
+describe("ProblemPicker sketches", () => {
+  const engine = { hover: vi.fn(), sketch: vi.fn() };
+  const click = (index: number) =>
+    fireEvent.click(
+      screen.getByRole("button", { name: problems[index].title }),
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stageLink.connect(engine);
+    // Forget the sketch every new engine is asked for.
+    engine.sketch.mockClear();
+  });
+
+  afterEach(() => {
+    stageLink.sketch(0);
+    stageLink.connect(null);
+  });
+
+  it("has a sketch for every problem", () => {
+    expect(SKETCHES).toHaveLength(problems.length);
+  });
+
+  it("asks for none while the scene is off screen and nothing is chosen", () => {
+    render(<ProblemPicker problems={problems} />);
+    setStage(3.6);
+    expect(engine.sketch).not.toHaveBeenCalled();
+  });
+
+  it("starts the chosen sketch each time the scene comes into view", () => {
+    render(<ProblemPicker problems={problems} />);
+    setStage(3.7);
+    expect(engine.sketch.mock.calls).toEqual([[0]]);
+    // Moving within the scene is not coming into view.
+    setStage(4);
+    expect(engine.sketch).toHaveBeenCalledTimes(1);
+
+    click(2);
+    setStage(4.5);
+    engine.sketch.mockClear();
+    setStage(4.3);
+    expect(engine.sketch.mock.calls).toEqual([[2]]);
+  });
+
+  it("starts nothing when the scene leaves the view", () => {
+    render(<ProblemPicker problems={problems} />);
+    setStage(4);
+    click(1);
+    engine.sketch.mockClear();
+    setStage(4.5);
+    setStage(5);
+    expect(engine.sketch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["on screen", 4],
+    ["off screen", 3],
+  ])("draws another problem once when it is chosen %s", (_, s) => {
+    render(<ProblemPicker problems={problems} />);
+    setStage(s);
+    engine.sketch.mockClear();
+    click(3);
+    expect(engine.sketch.mock.calls).toEqual([[3]]);
+  });
+
+  it("draws the same problem again when it is clicked again", () => {
+    render(<ProblemPicker problems={problems} />);
+    setStage(4);
+    engine.sketch.mockClear();
+    click(0);
+    click(0);
+    expect(engine.sketch.mock.calls).toEqual([[0], [0]]);
+  });
+
+  it("draws each problem once as the picker rotates", () => {
+    render(<ProblemPicker problems={problems} />);
+    setStage(4);
+    engine.sketch.mockClear();
+    problems.forEach(() => tick(PROBLEM_ROTATION_MS));
+    expect(engine.sketch.mock.calls).toEqual([[1], [2], [3], [4], [0]]);
+  });
+
+  it("sends each sketch once under Strict Mode", () => {
+    act(() => storyStore.set({ ...INITIAL_STORY, s: 4 }));
+    render(
+      <StrictMode>
+        <ProblemPicker problems={problems} />
+      </StrictMode>,
+    );
+    expect(engine.sketch.mock.calls).toEqual([[0]]);
+    tick(PROBLEM_ROTATION_MS);
+    click(3);
+    click(3);
+    expect(engine.sketch.mock.calls).toEqual([[0], [1], [3], [3]]);
   });
 });
 

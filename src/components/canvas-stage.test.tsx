@@ -26,6 +26,7 @@ type FakeEngine = Engine & {
   go: Mock<Engine["go"]>;
   snap: Mock<Engine["snap"]>;
   hover: Mock<Engine["hover"]>;
+  sketch: Mock<Engine["sketch"]>;
   stop: Mock<Engine["stop"]>;
 };
 
@@ -38,6 +39,7 @@ function fakeEngine(): FakeEngine {
     go: vi.fn<Engine["go"]>(),
     snap: vi.fn<Engine["snap"]>(),
     hover: vi.fn<Engine["hover"]>(),
+    sketch: vi.fn<Engine["sketch"]>(),
     stop: vi.fn<Engine["stop"]>(),
   };
 }
@@ -108,6 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stageLink.hover(-1);
+  stageLink.sketch(0);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   storyStore.set(INITIAL_STORY);
@@ -275,6 +278,16 @@ describe("CanvasStage", () => {
     unmount();
     stageLink.hover(4);
     expect(engines[1].hover).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks a restarted engine for the sketch the old one was drawing", () => {
+    render(<CanvasStage />);
+    stageLink.sketch(2);
+    expect(engines[0].sketch.mock.calls).toEqual([[0], [2]]);
+
+    setReducedMotion(true);
+    expect(engines[1].sketch).toHaveBeenCalledExactlyOnceWith(2);
+    expect(engines[0].sketch).toHaveBeenCalledTimes(2);
   });
 
   it("disconnects when a shader fails", () => {

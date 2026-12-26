@@ -50,6 +50,15 @@ describe("SiteHeader", () => {
     ]);
   });
 
+  it("ends the nav with the rain toggle, off", () => {
+    render(<SiteHeader />);
+    const nav = within(screen.getByRole("navigation", { name: "Main" }));
+    const buttons = nav.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName("Rain off");
+    expect(buttons[0]).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("has a clock that screen readers skip", () => {
     const { container } = render(<SiteHeader />);
     const clock = container.querySelector("header .time");

@@ -100,15 +100,21 @@ nav {
   gap: clamp(16px, 2.2vw, 32px);
   display: flex;
 }
-nav a {
+nav a,
+nav button {
   background: linear-gradient(currentColor, currentColor) 0 calc(100% - 6px) / 0
     1px no-repeat;
   padding: 8px 0;
   text-decoration: none;
   transition: background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
-nav a:hover {
+nav a:hover,
+nav button:hover {
   background-size: 100% 1px;
+}
+nav button {
+  text-align: left;
+  min-width: 4.1em;
 }
 
 /* Sections */
@@ -337,6 +343,16 @@ cite {
   }
   nav {
     gap: 15px;
+  }
+  nav button span {
+    clip-path: inset(50%);
+    position: absolute;
+  }
+  nav button {
+    min-width: 0;
+  }
+  nav button:before {
+    content: "Rain ";
   }
   .word {
     font-size: 18px;

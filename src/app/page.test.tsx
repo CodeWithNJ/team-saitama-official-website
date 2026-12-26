@@ -191,6 +191,21 @@ describe("server HTML", () => {
     expect(canvas).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("has the team name as its h1, which only CSS may hide", () => {
+    const headings = serverPage().querySelectorAll("h1");
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent(site.name);
+    expect(headings[0].closest("[hidden], [aria-hidden]")).toBeNull();
+  });
+
+  it("has a button for every lit window, between the header and the page", () => {
+    const page = serverPage();
+    const layer = page.querySelector(".lit");
+    expect(layer?.previousElementSibling?.tagName).toBe("HEADER");
+    expect(layer?.nextElementSibling?.tagName).toBe("MAIN");
+    expect(layer?.querySelectorAll("button")).toHaveLength(members.length);
+  });
+
   it("has the header clock, hidden from screen readers", () => {
     const clock = serverPage().querySelector("header .time");
     expect(clock).not.toBeNull();

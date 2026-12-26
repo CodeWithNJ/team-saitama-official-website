@@ -39,6 +39,18 @@ describe("SiteHeader", () => {
     expect(wordmark()).not.toHaveAttribute("data-shown");
   });
 
+  it("is marked for the sunrise only past stage 4.55", () => {
+    render(<SiteHeader />);
+    const header = screen.getByRole("banner");
+    expect(header).not.toHaveAttribute("data-day");
+    atStage(4.55);
+    expect(header).not.toHaveAttribute("data-day");
+    atStage(4.56);
+    expect(header).toHaveAttribute("data-day");
+    atStage(4);
+    expect(header).not.toHaveAttribute("data-day");
+  });
+
   it("keeps the wordmark pointing at the top and the main links", () => {
     render(<SiteHeader />);
     expect(wordmark()).toHaveAttribute("href", "#top");

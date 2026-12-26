@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { stageLink } from "@/components/stage-link";
 import { storyStore } from "@/components/story-store";
 import { startEngine } from "@/engine/engine";
 import type { Engine } from "@/engine/types";
@@ -12,8 +13,9 @@ const PLAIN = "plain";
 
 /**
  * The full-screen canvas behind the page. Starts the engine, feeds it the
- * scroll story from `storyStore` and stops it on unmount. Nothing here is
- * React state, so the page never re-renders per frame.
+ * scroll story from `storyStore` and stops it on unmount. `stageLink` carries
+ * its frames to the buttons over it and their hover back. Nothing here is React
+ * state, so the page never re-renders per frame.
  */
 export function CanvasStage() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -35,6 +37,7 @@ export function CanvasStage() {
       run += 1;
       unsubscribe?.();
       unsubscribe = null;
+      stageLink.connect(null);
       engine?.stop();
       engine = null;
     };
@@ -55,6 +58,9 @@ export function CanvasStage() {
       try {
         started = startEngine(canvas, {
           still: motion?.matches ?? false,
+          onFrame: (frame) => {
+            if (run === mine) stageLink.publish(frame);
+          },
           onFail: (error) => {
             if (run === mine) fail(error);
           },
@@ -69,6 +75,7 @@ export function CanvasStage() {
         return;
       }
       engine = started;
+      stageLink.connect(started);
       const { s, q } = storyStore.get();
       started.snap(s, q);
       unsubscribe = storyStore.subscribe(() => {

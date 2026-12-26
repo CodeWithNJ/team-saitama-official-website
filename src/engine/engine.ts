@@ -24,7 +24,7 @@ import {
   sizeTargets,
   type Program,
 } from "@/engine/gl";
-import { layoutFor } from "@/engine/layout";
+import { facadeCamera, layoutFor } from "@/engine/layout";
 import { SCENES, SLOTS } from "@/engine/scenes";
 import { PLACEHOLDER } from "@/engine/scenes/placeholder";
 import { GLASS } from "@/engine/shaders/glass";
@@ -36,6 +36,7 @@ import type {
   SceneInstance,
   SceneName,
   Slot,
+  StageView,
   Uniforms,
 } from "@/engine/types";
 import { createWipe } from "@/engine/wipe";
@@ -44,6 +45,8 @@ import type { PerScene } from "@/lib/story";
 
 /** Shader time in still mode. */
 const STILL_TIME = 40;
+/** For canvas text when `body` has no computed font. */
+const FALLBACK_FONT = "sans-serif";
 
 type ProgramKey = "glass" | "placeholder" | SceneName;
 
@@ -62,6 +65,8 @@ export function startEngine(
   // The pointer wipe on the street scene's fogged glass. Made before any GL
   // object, so a missing 2D canvas throws with nothing to release.
   const wipe = createWipe(canvas.ownerDocument);
+  const fontFamily =
+    getComputedStyle(canvas.ownerDocument.body).fontFamily || FALLBACK_FONT;
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
 
   // Programs, made on first use and read once linked.
@@ -148,6 +153,7 @@ export function startEngine(
   const context: SceneContext = {
     gl,
     still,
+    fontFamily,
     setTexture(name, source, mipmap) {
       if (!stopped) textures.upload(name, source, mipmap);
     },
@@ -162,10 +168,22 @@ export function startEngine(
   let height = 1;
   let governor = GOVERNOR_START;
   let layout = layoutFor(1, 1);
+  let view: StageView = {
+    width: 1,
+    height: 1,
+    shownWidth: 1,
+    shownHeight: 1,
+  };
   const resize = (): void => {
     const viewWidth = window.innerWidth;
     const viewHeight = window.innerHeight;
     layout = layoutFor(viewWidth, viewHeight);
+    view = {
+      width: viewWidth,
+      height: viewHeight,
+      shownWidth: canvas.clientWidth || viewWidth,
+      shownHeight: canvas.clientHeight || viewHeight,
+    };
     ({ width, height } = drawingSize(
       viewWidth,
       viewHeight,
@@ -268,13 +286,22 @@ export function startEngine(
       flash = lightning(flash, time, dt, Math.random);
     }
     lamp.forEach((value, i) => {
-      lamp[i] = approach(value, +(i === hovered), 9, dt);
+      const lit = +(i === hovered);
+      // Still mode draws once per change, so there is no fade to play.
+      lamp[i] = still ? lit : approach(value, lit, 9, dt);
     });
     if (wipe.fade(dt)) textures.upload("wipe", wipe.canvas);
 
     const blend = blendFor(current.s, linked, fallback);
     if (blend.again) dirty = true;
-    onFrame?.({ s: blend.s, layout, pointer: soft });
+    onFrame?.({
+      s: blend.s,
+      layout,
+      // From the story the scenes draw with, so buttons and picture agree.
+      cam: facadeCamera(0, { s: current.s, q5: current.q[5], still }, layout),
+      view,
+      pointer: soft,
+    });
     drawSlot(blend.a, targets[0].framebuffer);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, targets[0].texture);
@@ -399,6 +426,7 @@ export function startEngine(
     },
     hover(index: number) {
       hovered = index;
+      dirty = true;
     },
     stop: release,
   };

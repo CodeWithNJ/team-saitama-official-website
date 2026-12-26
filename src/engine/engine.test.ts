@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Scene, SceneContext, SceneName } from "@/engine/types";
+import type {
+  EngineFrame,
+  Scene,
+  SceneContext,
+  SceneName,
+} from "@/engine/types";
 
 // Paintings resolve when a test says so; the registry starts empty.
 const hoisted = vi.hoisted(() => ({
@@ -32,6 +37,7 @@ vi.mock("@/engine/scenes", async (importOriginal) => {
 
 import { startEngine } from "@/engine/engine";
 import { drawingSize } from "@/engine/gl";
+import { facadeCamera, layoutFor } from "@/engine/layout";
 
 const ZEROS = [0, 0, 0, 0, 0, 0] as const;
 const UNIFORMS = [
@@ -464,7 +470,114 @@ describe("startEngine", () => {
     engine.stop();
   });
 
+  it("sends the night camera for the smoothed story, and the view", async () => {
+    const scene = fakeScene("facade");
+    const frames: EngineFrame[] = [];
+    const engine = startEngine(canvas(), {
+      still: false,
+      onFail,
+      onFrame: (frame) => frames.push(frame),
+    });
+    await loadPaintings();
+    tick();
+    const layout = layoutFor(1024, 768);
+    expect(frames[0].cam).toEqual(layout.night);
+    // jsdom has no layout, so the shown height falls back to innerHeight.
+    expect(frames[0].view).toEqual({
+      width: 1024,
+      height: 768,
+      shownWidth: 1024,
+      shownHeight: 768,
+    });
+
+    engine.go(0.5, ZEROS);
+    tick();
+    const s = scene.draw.mock.calls.at(-1)?.[1].s;
+    expect(s).toBeGreaterThan(0);
+    expect(s).toBeLessThan(0.5);
+    expect(frames[1].cam).toEqual(
+      facadeCamera(0, { s, q5: 0, still: false }, layout),
+    );
+    engine.stop();
+  });
+
+  it("reads the shown height on resize, not on each frame", async () => {
+    const element = canvas();
+    let shown = 800;
+    const clientHeight = vi.fn(() => shown);
+    Object.defineProperty(element, "clientHeight", { get: clientHeight });
+    const onFrame = vi.fn<(frame: EngineFrame) => void>();
+    const engine = startEngine(element, { still: false, onFail, onFrame });
+    await loadPaintings();
+    tick(5);
+    expect(clientHeight).toHaveBeenCalledTimes(1);
+    expect(onFrame.mock.lastCall?.[0].view.shownHeight).toBe(800);
+
+    shown = 850;
+    window.dispatchEvent(new Event("resize"));
+    tick(5);
+    expect(clientHeight).toHaveBeenCalledTimes(2);
+    expect(onFrame.mock.lastCall?.[0].view).toEqual({
+      width: 1024,
+      height: 768,
+      shownWidth: 1024,
+      shownHeight: 850,
+    });
+    engine.stop();
+  });
+
+  it("passes the page's font to scenes", () => {
+    const scene = fakeScene("facade");
+    document.body.style.fontFamily = "archivo_abc123, Arial";
+    try {
+      startEngine(canvas(), { still: false, onFail }).stop();
+    } finally {
+      document.body.style.fontFamily = "";
+    }
+    expect(scene.contexts[0].fontFamily).toBe("archivo_abc123, Arial");
+  });
+
+  it("passes a generic font when the page has none", () => {
+    const scene = fakeScene("facade");
+    vi.stubGlobal("getComputedStyle", () => ({ fontFamily: "" }));
+    startEngine(canvas(), { still: false, onFail }).stop();
+    expect(scene.contexts[0].fontFamily).toBe("sans-serif");
+  });
+
+  it("fades the lamps while moving", async () => {
+    const scene = fakeScene("facade");
+    const lamps = recordLamps(scene.draw);
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    tick();
+    engine.hover(2);
+    tick();
+    expect(lamps.at(-1)?.[2]).toBeCloseTo(1 - Math.exp(-0.016 * 9), 6);
+    expect(lamps.at(-1)?.[1]).toBe(0);
+    engine.stop();
+  });
+
   describe("still mode", () => {
+    it("redraws once per hover, with the lamp at its target", async () => {
+      const scene = fakeScene("facade");
+      const lamps = recordLamps(scene.draw);
+      const engine = startEngine(canvas(), { still: true, onFail });
+      await loadPaintings();
+      tick(5);
+      expect(lamps).toEqual([[0, 0, 0, 0, 0]]);
+
+      engine.hover(3);
+      tick(5);
+      expect(lamps).toHaveLength(2);
+      expect(lamps[1]).toEqual([0, 0, 0, 1, 0]);
+
+      engine.hover(-1);
+      tick(5);
+      expect(lamps).toHaveLength(3);
+      expect(lamps[2]).toEqual([0, 0, 0, 0, 0]);
+      engine.stop();
+    });
+
     it("draws only when something changed, at time 40", async () => {
       const engine = startEngine(canvas(), { still: true, onFail });
       await loadPaintings();
@@ -560,14 +673,25 @@ describe("startEngine", () => {
 function fakeScene(name: SceneName) {
   const draw = vi.fn();
   const disposed = vi.fn();
+  const contexts: SceneContext[] = [];
   hoisted.scenes[name] = {
     name,
     fragment: "scene",
     textures: ["city", "sign"],
     create(context: SceneContext) {
+      contexts.push(context);
       context.setTexture("sign", document.createElement("canvas"), true);
       return { draw, dispose: disposed };
     },
   };
-  return { draw, disposed };
+  return { draw, disposed, contexts };
+}
+
+/** Copies the lamps at each draw: the engine reuses one array. */
+function recordLamps(draw: ReturnType<typeof fakeScene>["draw"]) {
+  const lamps: number[][] = [];
+  draw.mockImplementation((_uniforms, frame) => {
+    lamps.push([...frame.lamp]);
+  });
+  return lamps;
 }

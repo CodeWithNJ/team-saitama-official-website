@@ -2,6 +2,7 @@ import { BuildSection } from "@/components/build-section";
 import { CanvasStage } from "@/components/canvas-stage";
 import { Contact } from "@/components/contact";
 import { Hero } from "@/components/hero";
+import { LitWindows } from "@/components/lit-windows";
 import { Problems } from "@/components/problems";
 import { SiteHeader } from "@/components/site-header";
 import { StoryScroll } from "@/components/story-scroll";
@@ -14,6 +15,7 @@ export default function Home() {
       <div className="poster" aria-hidden="true" />
       <CanvasStage />
       <SiteHeader />
+      <LitWindows />
       <main>
         <Hero />
         <Team />

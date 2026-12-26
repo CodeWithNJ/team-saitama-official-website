@@ -3,15 +3,18 @@
 import { RainButton } from "@/components/rain-button";
 import { useStory } from "@/components/story-store";
 import { site } from "@/content/site";
-import { WORDMARK_STAGE } from "@/lib/motion";
+import { DAY_STAGE, WORDMARK_STAGE } from "@/lib/motion";
 
 const wordmarkShown = ({ s }: { s: number }) =>
   s > WORDMARK_STAGE.min && s < WORDMARK_STAGE.max;
 
+const isDay = ({ s }: { s: number }) => s > DAY_STAGE;
+
 export function SiteHeader() {
   const shown = useStory(wordmarkShown);
+  const day = useStory(isDay);
   return (
-    <header>
+    <header data-day={day ? "" : undefined}>
       <a
         className="word"
         href="#top"

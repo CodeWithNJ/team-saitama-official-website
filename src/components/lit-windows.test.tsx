@@ -39,6 +39,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stageLink.hover(-1);
   stageLink.connect(null);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -70,6 +71,23 @@ describe("LitWindows", () => {
     expect(engine.hover).toHaveBeenLastCalledWith(1);
     act(() => button(1).blur());
     expect(engine.hover).toHaveBeenLastCalledWith(-1);
+  });
+
+  it("keeps the focused window lit after the pointer passes over", () => {
+    render(<LitWindows />);
+    act(() => button(1).focus());
+    fireEvent.pointerEnter(button(3));
+    expect(engine.hover).toHaveBeenLastCalledWith(3);
+    fireEvent.pointerLeave(button(3));
+    expect(engine.hover).toHaveBeenLastCalledWith(1);
+  });
+
+  it("keeps the window under the pointer lit when focus leaves", () => {
+    render(<LitWindows />);
+    act(() => button(1).focus());
+    fireEvent.pointerEnter(button(3));
+    act(() => button(1).blur());
+    expect(engine.hover).toHaveBeenLastCalledWith(3);
   });
 
   it.each([

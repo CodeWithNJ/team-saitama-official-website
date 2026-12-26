@@ -36,6 +36,9 @@ function place(button: HTMLButtonElement, index: number, frame: EngineFrame) {
  */
 export function LitWindows() {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  // Kept apart, so a pointer passing over doesn't darken a focused window.
+  const pointed = useRef(-1);
+  const focused = useRef(-1);
 
   useEffect(
     () =>
@@ -57,10 +60,22 @@ export function LitWindows() {
           }}
           type="button"
           aria-label={`Meet ${member.name}`}
-          onPointerEnter={() => stageLink.hover(index)}
-          onPointerLeave={() => stageLink.hover(-1)}
-          onFocus={() => stageLink.hover(index)}
-          onBlur={() => stageLink.hover(-1)}
+          onPointerEnter={() => {
+            pointed.current = index;
+            stageLink.hover(index);
+          }}
+          onPointerLeave={() => {
+            pointed.current = -1;
+            stageLink.hover(focused.current);
+          }}
+          onFocus={() => {
+            focused.current = index;
+            stageLink.hover(index);
+          }}
+          onBlur={() => {
+            focused.current = -1;
+            stageLink.hover(pointed.current);
+          }}
           onClick={() => scrollToMember(index)}
         >
           <span>{member.shortName}</span>

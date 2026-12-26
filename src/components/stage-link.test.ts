@@ -14,6 +14,7 @@ const frame: EngineFrame = {
 };
 
 afterEach(() => {
+  stageLink.hover(-1);
   stageLink.connect(null);
 });
 
@@ -45,12 +46,20 @@ describe("stageLink", () => {
     expect(old.hover).not.toHaveBeenCalled();
   });
 
-  it("ignores hover while no engine is connected", () => {
+  it("sends nothing to an engine that was disconnected", () => {
     const engine = { hover: vi.fn() };
-    stageLink.hover(0);
     stageLink.connect(engine);
     stageLink.connect(null);
     stageLink.hover(1);
     expect(engine.hover).not.toHaveBeenCalled();
+  });
+
+  it("lights the same window again when an engine restarts", () => {
+    stageLink.connect({ hover: vi.fn() });
+    stageLink.hover(2);
+    stageLink.connect(null);
+    const restarted = { hover: vi.fn() };
+    stageLink.connect(restarted);
+    expect(restarted.hover).toHaveBeenCalledExactlyOnceWith(2);
   });
 });

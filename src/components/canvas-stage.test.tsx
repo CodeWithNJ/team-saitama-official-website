@@ -105,6 +105,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stageLink.hover(-1);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   storyStore.set(INITIAL_STORY);
@@ -266,11 +267,12 @@ describe("CanvasStage", () => {
     setReducedMotion(true);
     stageLink.hover(3);
     expect(engines[0].hover).toHaveBeenCalledTimes(1);
-    expect(engines[1].hover).toHaveBeenCalledExactlyOnceWith(3);
+    // The new engine first lights the window that was already lit.
+    expect(engines[1].hover.mock.calls).toEqual([[2], [3]]);
 
     unmount();
     stageLink.hover(4);
-    expect(engines[1].hover).toHaveBeenCalledTimes(1);
+    expect(engines[1].hover).toHaveBeenCalledTimes(2);
   });
 
   it("disconnects when a shader fails", () => {

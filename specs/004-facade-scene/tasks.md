@@ -14,4 +14,4 @@ Tasks in the same group can run in parallel, because they share no files. Types 
 ## Group 3
 
 - [x] **T4** (main session) Lint, typecheck, test, build and format check, then the browser checks in `plan.md`. Record evidence for each acceptance criterion in `spec.md`. Files: `specs/004-facade-scene/*`
-- [ ] **T5** (spec-reviewer) Check against `spec.md` and this plan. Fixes go back to the task that owns the file.
+- [x] **T5** (spec-reviewer) Check against `spec.md` and this plan. Fixes go back to the task that owns the file.

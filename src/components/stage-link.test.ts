@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { stageLink } from "@/components/stage-link";
-import { layoutFor } from "@/engine/layout";
+import { layoutFor, roomCamera } from "@/engine/layout";
 import type { EngineFrame } from "@/engine/types";
 
 const layout = layoutFor(1440, 900);
@@ -9,6 +9,8 @@ const frame: EngineFrame = {
   s: 0,
   layout,
   cam: layout.night,
+  room: roomCamera(layout, 0, false),
+  clock: { label: "Friday 9:00 pm", face: "9:00" },
   view: { width: 1440, height: 900, shownWidth: 1440, shownHeight: 900 },
   pointer: [0, 0],
 };
@@ -52,6 +54,32 @@ describe("stageLink", () => {
     stageLink.connect(null);
     stageLink.hover(1);
     expect(engine.hover).not.toHaveBeenCalled();
+  });
+
+  it("is drawing from an engine's first frame until it disconnects", () => {
+    expect(stageLink.drawing()).toBe(false);
+    stageLink.connect({ hover: vi.fn() });
+    expect(stageLink.drawing()).toBe(false);
+
+    // Already true for whoever receives that first frame.
+    const seen: boolean[] = [];
+    const stop = stageLink.subscribe(() => seen.push(stageLink.drawing()));
+    stageLink.publish(frame);
+    stop();
+    expect(seen).toEqual([true]);
+    expect(stageLink.drawing()).toBe(true);
+
+    stageLink.connect(null);
+    expect(stageLink.drawing()).toBe(false);
+  });
+
+  it("waits for a new engine's own first frame", () => {
+    stageLink.connect({ hover: vi.fn() });
+    stageLink.publish(frame);
+    stageLink.connect({ hover: vi.fn() });
+    expect(stageLink.drawing()).toBe(false);
+    stageLink.publish(frame);
+    expect(stageLink.drawing()).toBe(true);
   });
 
   it("lights the same window again when an engine restarts", () => {

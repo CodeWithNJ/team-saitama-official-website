@@ -64,6 +64,7 @@ function setup(still = false) {
       q: [0, 0, 0, 0, 0, 0],
       layout: layoutFor(1440, 900),
       lamp: [0, 0, 0, 0, 0],
+      face: "9:00",
       ...frame,
     });
     return values as Record<string, unknown[]>;

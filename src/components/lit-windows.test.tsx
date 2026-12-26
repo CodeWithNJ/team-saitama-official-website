@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stageLink } from "@/components/stage-link";
 import { members } from "@/content/team";
-import { layoutFor, windowRect } from "@/engine/layout";
+import { layoutFor, roomCamera, windowRect } from "@/engine/layout";
 import type { EngineFrame } from "@/engine/types";
 import { LIT_STAGE } from "@/lib/motion";
 import { memberScrollTop } from "@/lib/story";
@@ -21,6 +21,8 @@ function frameAt(
     s,
     layout,
     cam: layout.night,
+    room: roomCamera(layout, 0, false),
+    clock: { label: "Friday 9:00 pm", face: "9:00" },
     view: { width, height, shownWidth: width, shownHeight: height },
     pointer,
   };

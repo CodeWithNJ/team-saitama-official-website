@@ -2,6 +2,7 @@
 
 import { useLayoutEffect } from "react";
 
+import { stageLink } from "@/components/stage-link";
 import { storyStore } from "@/components/story-store";
 import { clockHours, formatClock } from "@/lib/clock";
 import {
@@ -24,8 +25,10 @@ function sceneRects(scenes: readonly HTMLElement[]): PerScene<SceneRect> {
 
 /**
  * Reads the `.scene` rectangles on scroll and resize, fades each scene's text,
- * sets the header clock and publishes the story to `storyStore`. It writes the
- * DOM directly, so nothing re-renders per frame. Renders nothing.
+ * sets the header clock and publishes the story to `storyStore`. While the
+ * canvas draws, the clock comes from its frames instead: they carry the time
+ * drawn on the desk clock, so the two always agree. It writes the DOM directly,
+ * so nothing re-renders per frame. Renders nothing.
  */
 export function StoryScroll() {
   useLayoutEffect(() => {
@@ -40,6 +43,10 @@ export function StoryScroll() {
         ? window.matchMedia(REDUCED_MOTION)
         : null;
 
+    const setClock = (label: string) => {
+      if (clock && clock.textContent !== label) clock.textContent = label;
+    };
+
     const update = () => {
       const state = readStory(sceneRects(scenes), window.innerHeight);
       holds.forEach((hold, index) => {
@@ -48,19 +55,22 @@ export function StoryScroll() {
         hold.style.opacity = String(fade);
         hold.style.visibility = fade ? "" : "hidden";
       });
-      if (clock) {
+      if (!stageLink.drawing()) {
         const s = motion?.matches ? Math.round(state.s) : state.s;
-        const { label } = formatClock(clockHours(s, roomFocus(state.q[1])));
-        if (clock.textContent !== label) clock.textContent = label;
+        setClock(formatClock(clockHours(s, roomFocus(state.q[1]))).label);
       }
       storyStore.set(state);
     };
 
     update();
+    const unsubscribe = stageLink.subscribe((frame) =>
+      setClock(frame.clock.label),
+    );
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     motion?.addEventListener("change", update);
     return () => {
+      unsubscribe();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       motion?.removeEventListener("change", update);

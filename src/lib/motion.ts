@@ -50,3 +50,5 @@ export const QUOTE_STAGE = 4.72;
 export const DAY_STAGE = 4.55;
 /** The lit windows can be chosen while `s < LIT_STAGE`. */
 export const LIT_STAGE = 0.2;
+/** The names on the chairs show while `min < s < max`. */
+export const CHAIR_STAGE = { min: 0.84, max: 1.6 } as const;

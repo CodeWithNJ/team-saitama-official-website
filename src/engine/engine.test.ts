@@ -4,6 +4,7 @@ import type {
   EngineFrame,
   Scene,
   SceneContext,
+  SceneFrame,
   SceneName,
 } from "@/engine/types";
 
@@ -37,7 +38,7 @@ vi.mock("@/engine/scenes", async (importOriginal) => {
 
 import { startEngine } from "@/engine/engine";
 import { drawingSize } from "@/engine/gl";
-import { facadeCamera, layoutFor } from "@/engine/layout";
+import { facadeCamera, layoutFor, roomCamera } from "@/engine/layout";
 
 const ZEROS = [0, 0, 0, 0, 0, 0] as const;
 const UNIFORMS = [
@@ -500,6 +501,63 @@ describe("startEngine", () => {
     );
     engine.stop();
   });
+
+  it.each([true, false])(
+    "sends one clock and room view for the page and the scenes, still %s",
+    async (still) => {
+      const names = ["facade", "room", "street", "call", "desk"] as const;
+      const scenes = names.map(fakeScene);
+      const onFrame = vi.fn<(frame: EngineFrame) => void>();
+      const engine = startEngine(canvas(), { still, onFail, onFrame });
+      await loadPaintings();
+      tick(5);
+      const layout = layoutFor(1024, 768);
+      const times = new Set<string>();
+
+      const check = () => {
+        scenes.forEach((scene) => scene.draw.mockClear());
+        onFrame.mockClear();
+        tick();
+        expect(onFrame).toHaveBeenCalledTimes(1);
+        const { clock, room } = onFrame.mock.calls[0][0];
+        // The whole time, so "12:15" doesn't pass for "2:15".
+        expect(clock.label.split(" ")[1]).toBe(clock.face);
+        const drawnFrames: SceneFrame[] = scenes.flatMap((scene) =>
+          scene.draw.mock.calls.map((call) => call[1]),
+        );
+        expect(drawnFrames.length).toBeGreaterThan(0);
+        for (const frame of drawnFrames) {
+          expect(frame.face).toBe(clock.face);
+          expect(room).toEqual(roomCamera(layout, frame.q[1], still));
+        }
+        times.add(clock.label);
+      };
+
+      for (let s = 0; s <= 5; s += 0.125) {
+        for (let q1 = 0; q1 <= 1; q1 += 0.05) {
+          engine.snap(s, [1, q1, 0, 0, 0, 0]);
+          check();
+        }
+      }
+      // And on the way there, while the engine smooths the scroll.
+      engine.snap(1, ZEROS);
+      check();
+      for (let q1 = 0; q1 <= 1; q1 += 0.05) {
+        engine.go(1, [1, q1, 0, 0, 0, 0]);
+        check();
+      }
+
+      for (const label of [
+        "Friday 9:00 pm",
+        "Friday 10:30 pm",
+        "Saturday 12:00 am",
+        "Saturday 2:15 am",
+        "Sunday 6:00 am",
+      ])
+        expect(times).toContain(label);
+      engine.stop();
+    },
+  );
 
   it("reads the shown height on resize, not on each frame", async () => {
     const element = canvas();

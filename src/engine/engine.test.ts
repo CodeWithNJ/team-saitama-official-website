@@ -333,8 +333,16 @@ describe("startEngine", () => {
     expect(attached().sort()).toEqual([
       "pointermove",
       "resize",
+      "touchmove",
+      "touchstart",
       "webglcontextlost",
     ]);
+    for (const type of ["pointermove", "touchmove", "touchstart"])
+      expect(window.addEventListener).toHaveBeenCalledWith(
+        type,
+        expect.any(Function),
+        { passive: true },
+      );
 
     engine.stop();
     const leaked = [...gl.created].filter((h) => !gl.deleted.has(h));
@@ -696,6 +704,107 @@ describe("startEngine", () => {
     engine.stop();
   });
 
+  it("wipes with a finger only near the street", async () => {
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    for (const s of [0, 1.5, 2.5, 4]) {
+      engine.snap(s, ZEROS);
+      touch("touchstart", 512, 384);
+      touch("touchmove", 512, 300);
+    }
+    expect(strokes()).toBe(0);
+
+    engine.snap(2.3, ZEROS);
+    touch("touchmove", 512, 384);
+    expect(strokes()).toBe(3);
+    expect(wipe2D.calls).toContain("moveTo(128,80)");
+    expect(wipe2D.calls).toContain("lineTo(128.01,80)");
+    // The next move of the same touch joins on.
+    touch("touchmove", 512, 192);
+    expect(strokes()).toBe(6);
+    expect(wipe2D.calls.at(-3)).toBe("moveTo(128,80)");
+    expect(wipe2D.calls.at(-2)).toBe("lineTo(128.01,40)");
+    engine.stop();
+  });
+
+  it("starts a new stroke for each touch", async () => {
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    engine.snap(2, ZEROS);
+    touch("touchstart", 512, 384);
+    touch("touchmove", 512, 384);
+    touch("touchstart", 256, 192);
+    touch("touchmove", 256, 192);
+    expect(strokes()).toBe(6);
+    expect(wipe2D.calls.at(-3)).toBe("moveTo(64,40)");
+    expect(wipe2D.calls.at(-2)).toBe("lineTo(64.01,40)");
+    engine.stop();
+  });
+
+  it("starts a new stroke when the mouse comes back to the street", async () => {
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    engine.snap(2, ZEROS);
+    movePointer("mouse", 512, 384);
+    engine.snap(3, ZEROS);
+    movePointer("mouse", 768, 576);
+    engine.snap(2, ZEROS);
+    movePointer("mouse", 256, 192);
+    expect(wipe2D.calls.at(-3)).toBe("moveTo(64,40)");
+    engine.stop();
+  });
+
+  it("moves the view with a finger's pointer, but doesn't wipe from it", async () => {
+    const engine = startEngine(canvas(), { still: false, onFail });
+    await loadPaintings();
+    engine.snap(2, ZEROS);
+    tick();
+    movePointer("touch", 1024, 768);
+    tick();
+    const [x, y] = (gl.uniform("M").at(-1)?.args.slice(1) ?? []) as number[];
+    expect(x).toBeCloseTo(1 - Math.exp(-0.016 * 3), 6);
+    expect(y).toBeCloseTo(1 - Math.exp(-0.016 * 3), 6);
+    expect(strokes()).toBe(0);
+
+    movePointer("mouse", 512, 384);
+    expect(strokes()).toBe(3);
+    movePointer("pen", 512, 384);
+    expect(strokes()).toBe(6);
+    engine.stop();
+  });
+
+  it("places the wipe by the size the canvas is shown at", async () => {
+    // Taller and narrower than the 1024x768 window.
+    const element = canvas();
+    Object.defineProperty(element, "clientWidth", { value: 512 });
+    Object.defineProperty(element, "clientHeight", { value: 960 });
+    const engine = startEngine(element, { still: false, onFail });
+    await loadPaintings();
+    engine.snap(2, ZEROS);
+    touch("touchmove", 256, 480);
+    expect(wipe2D.calls.at(-2)).toBe("lineTo(128.01,80)");
+    touch("touchstart", 128, 240);
+    movePointer("mouse", 128, 240);
+    expect(wipe2D.calls.at(-2)).toBe("lineTo(64.01,40)");
+    engine.stop();
+  });
+
+  it("never wipes in still mode", async () => {
+    const engine = startEngine(canvas(), { still: true, onFail });
+    await loadPaintings();
+    engine.snap(2, ZEROS);
+    tick();
+    const before = drawn();
+    movePointer("mouse", 512, 384);
+    movePointer("mouse", 256, 192);
+    touch("touchstart", 512, 384);
+    touch("touchmove", 512, 300);
+    tick(3);
+    expect(strokes()).toBe(0);
+    expect(drawn()).toBe(before);
+    engine.stop();
+  });
+
   it("binds a registered scene's textures in order and lets it set its own", async () => {
     const scene = fakeScene("facade");
     const engine = startEngine(canvas(), { still: false, onFail });
@@ -726,6 +835,20 @@ describe("startEngine", () => {
     engine.stop();
   });
 });
+
+/** Lines drawn on the wipe canvas so far: three for each move. */
+const strokes = () => wipe2D.calls.filter((c) => c.startsWith("stroke")).length;
+
+function movePointer(pointerType: string, clientX: number, clientY: number) {
+  const event = new MouseEvent("pointermove", { clientX, clientY });
+  window.dispatchEvent(Object.assign(event, { pointerType }));
+}
+
+/** A touch event with one finger down. jsdom can't build a Touch. */
+function touch(type: string, clientX: number, clientY: number) {
+  const touches = [{ clientX, clientY }];
+  window.dispatchEvent(Object.assign(new Event(type), { touches }));
+}
 
 /** Registers a scene that sets a texture of its own when created. */
 function fakeScene(name: SceneName) {

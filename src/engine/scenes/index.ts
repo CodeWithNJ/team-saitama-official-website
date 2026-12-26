@@ -1,5 +1,6 @@
 import { facade } from "@/engine/scenes/facade";
 import { room } from "@/engine/scenes/room";
+import { street } from "@/engine/scenes/street";
 import type { Scene, SceneName } from "@/engine/types";
 
 /** The scene drawn in each slot. Slot 5 is the facade again, at sunrise. */
@@ -19,4 +20,5 @@ export const SLOTS: readonly [
 export const SCENES: Readonly<Partial<Record<SceneName, Scene>>> = {
   facade,
   room,
+  street,
 };

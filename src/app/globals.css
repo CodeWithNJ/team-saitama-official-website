@@ -681,3 +681,27 @@ cite {
     translate: -50%;
   }
 }
+
+/* Page not found (spec 010). The heading is this page's h1, in the type of the
+   hero's headline rather than the wordmark's. */
+.lost h1 {
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+  font-size: clamp(30px, 3.1vw, 52px);
+  font-weight: 640;
+  font-stretch: 112%;
+  line-height: 1.04;
+}
+/* Nothing rises here, and the mask would cut the edge of the last letter. */
+.lost .mask {
+  overflow: visible;
+}
+.lost .foot > div {
+  gap: 18px;
+  display: grid;
+}
+@media (width >= 761px) {
+  .lost .foot > div {
+    justify-items: start;
+  }
+}

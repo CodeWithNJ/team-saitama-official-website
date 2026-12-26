@@ -1,5 +1,5 @@
-import type { Cell, Layout } from "@/engine/types";
-import { clamp } from "@/lib/math";
+import type { Camera, Cell, EngineFrame, Layout } from "@/engine/types";
+import { clamp, lerp, smootherstep } from "@/lib/math";
 
 type Cells = Layout["cells"];
 
@@ -47,5 +47,58 @@ export function layoutFor(width: number, height: number): Layout {
       y: -0.045 - (cells[2][1] + 0.5) * CELL[1] - 0.004,
       z: 9,
     },
+  };
+}
+
+/**
+ * The facade camera, from `xe`. Slot 0 flies from `night` to `into` with `s`;
+ * slot 5 settles on `dawn` with `q5`.
+ */
+export function facadeCamera(
+  slot: 0 | 5,
+  frame: { s: number; q5: number; still: boolean },
+  layout: Layout,
+): Camera {
+  const { into } = layout;
+  const sunrise = slot === 5;
+  const from = sunrise ? layout.dawn : layout.night;
+  const flight = sunrise ? 0 : smootherstep(clamp(frame.s) * 1.12);
+  const z = from.z * (into.z / from.z) ** flight;
+  const c = (1 / z - 1 / from.z) / (1 / into.z - 1 / from.z);
+  const settle =
+    sunrise && !frame.still ? (1 - smootherstep(frame.q5)) * 0.05 : 0;
+  return {
+    x: lerp(from.x, into.x, c),
+    y: lerp(from.y, into.y, c) + settle,
+    z,
+  };
+}
+
+/** A window and its sill in CSS pixels, from the top left of the canvas. */
+export function windowRect(
+  cell: Cell,
+  { cam, pointer, view }: Pick<EngineFrame, "cam" | "pointer" | "view">,
+): { x: number; y: number; width: number; height: number } {
+  const { width, height, shownWidth, shownHeight } = view;
+  /** Pixels per world unit. */
+  const g = height * cam.z;
+  // The shader samples the world at p + M * vec2(.004, -.003) / cam.z, so what
+  // is drawn moves the other way: by M * vec2(-.004, .003) screen heights, with
+  // y up. The zoom cancels out. Pixels count y down, so both offsets are negative.
+  const driftX = -pointer[0] * 0.004 * height;
+  const driftY = -pointer[1] * 0.003 * height;
+  const left = width / 2 + (cell[0] * CELL[0] - 0.088 - cam.x) * g + driftX;
+  const top =
+    height / 2 -
+    (-0.045 - (cell[1] + 0.5) * CELL[1] + 0.071 - cam.y) * g +
+    driftY;
+  // The picture is drawn for `width` by `height`, then stretched to the shown size.
+  const stretchX = shownWidth / width;
+  const stretchY = shownHeight / height;
+  return {
+    x: left * stretchX,
+    y: top * stretchY,
+    width: 0.176 * g * stretchX,
+    height: 0.15 * g * stretchY,
   };
 }

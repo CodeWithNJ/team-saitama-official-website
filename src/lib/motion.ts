@@ -46,3 +46,7 @@ export const WORDMARK_STAGE = { min: 0.3, max: 4.6 } as const;
 export const PROBLEM_ROTATION_STAGE = { min: 3.6, max: 4.4 } as const;
 /** The contact quote shows when `s > QUOTE_STAGE`. */
 export const QUOTE_STAGE = 4.72;
+/** The header turns navy for the sunrise when `s > DAY_STAGE`. */
+export const DAY_STAGE = 4.55;
+/** The lit windows can be chosen while `s < LIT_STAGE`. */
+export const LIT_STAGE = 0.2;

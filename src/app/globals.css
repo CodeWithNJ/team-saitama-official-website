@@ -530,6 +530,68 @@ cite {
   opacity: 1;
 }
 
+/* Building (spec 004). These apply only while the canvas is in use: before it
+   in the page there is only the poster, so sibling selectors reach the rest. */
+
+/* The rooftop sign replaces the name, which stays for screen readers. */
+.js canvas:not(.plain) ~ main h1 {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+
+/* A button over each lit window. The layer is clipped, not hidden: a hidden
+   one can still scroll when a half-visible window takes focus. */
+.lit {
+  z-index: 3;
+  pointer-events: none;
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+}
+.js canvas[data-on]:not(.plain) ~ .lit {
+  display: block;
+}
+.lit button {
+  pointer-events: auto;
+  will-change: transform;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.lit span {
+  opacity: 0;
+  text-shadow:
+    0 1px 10px #060c18,
+    0 0 3px #060c18;
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    opacity 0.25s,
+    translate 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  translate: -50% -6px;
+}
+.lit button:is(:hover, :focus-visible) span {
+  opacity: 1;
+  translate: -50%;
+}
+
+/* Navy at sunrise. It waits for the first frame, so it never shows on the
+   night poster. */
+.js canvas[data-on]:not(.plain) ~ header {
+  transition: color 0.6s;
+}
+.js canvas[data-on]:not(.plain) ~ header[data-day],
+.js canvas[data-on]:not(.plain) ~ main .end {
+  color: var(--navy);
+}
+
 @media (width >= 761px) and (height > 640px) {
   .js article .now {
     margin-top: 18px;
@@ -569,5 +631,8 @@ cite {
   .js [data-reveal][data-in] .mask > span {
     translate: none;
     transition: none;
+  }
+  .lit span {
+    translate: -50%;
   }
 }

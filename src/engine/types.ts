@@ -21,6 +21,18 @@ export type Layout = {
   into: Camera;
 };
 
+/** Viewport in CSS pixels, read on resize. */
+export type StageView = {
+  /** innerWidth: what the picture is drawn for. */
+  width: number;
+  /** innerHeight: what the picture is drawn for. */
+  height: number;
+  /** Width the canvas is shown at: innerWidth less a classic scrollbar. */
+  shownWidth: number;
+  /** Height the canvas is shown at (100lvh). */
+  shownHeight: number;
+};
+
 /** What a scene gets each time it draws. */
 export type SceneFrame = {
   slot: Slot;
@@ -42,6 +54,8 @@ export type Uniforms = Readonly<Record<string, WebGLUniformLocation | null>>;
 export type SceneContext = {
   gl: WebGL2RenderingContext;
   still: boolean;
+  /** The page's font, from the computed style of `body`: `next/font` generates its name. */
+  fontFamily: string;
   /** Upload a canvas or image the scene made itself, bound later as `t_<name>`. */
   setTexture(name: string, source: TexImageSource, mipmap: boolean): void;
   /** Ask for another frame in still mode. */
@@ -64,11 +78,14 @@ export type Scene = {
   create(context: SceneContext): SceneInstance;
 };
 
-/** Sent before each drawn frame. 004 adds the facade camera, 005 the room camera and clock face. */
+/** Sent before each drawn frame. 005 adds the room camera and clock face. */
 export type EngineFrame = {
   s: number;
   layout: Layout;
-  /** Smoothed pointer, -1 to 1. */
+  /** The night facade's camera for this frame, the one slot 0 is drawn with. */
+  cam: Camera;
+  view: StageView;
+  /** Smoothed pointer, -1 to 1. y points down. */
   pointer: readonly [number, number];
 };
 

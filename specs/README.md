@@ -9,7 +9,7 @@ Each folder is one Linear ticket in the project "SaiTama Official Website". How 
 | [001 Static page](001-static-page/spec.md)                  | NJ-5   | -          | Done      |
 | [002 Scroll and motion](002-scroll-and-motion/spec.md)      | NJ-6   | 001        | In review |
 | [003 Canvas engine](003-canvas-engine/spec.md)              | NJ-7   | 002        | In review |
-| [004 Building scene](004-facade-scene/spec.md)              | NJ-10  | 003        | To do     |
+| [004 Building scene](004-facade-scene/spec.md)              | NJ-10  | 003        | In review |
 | [005 Desk scene](005-room-scene/spec.md)                    | NJ-11  | 003        | To do     |
 | [006 Street scene](006-street-scene/spec.md)                | NJ-12  | 003        | To do     |
 | [007 Call scene](007-call-scene/spec.md)                    | NJ-13  | 003        | To do     |

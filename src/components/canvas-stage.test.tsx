@@ -10,9 +10,11 @@ import {
   type Mock,
 } from "vitest";
 
+import { stageLink } from "@/components/stage-link";
 import { storyStore } from "@/components/story-store";
 import { startEngine } from "@/engine/engine";
-import type { Engine, EngineOptions } from "@/engine/types";
+import { layoutFor } from "@/engine/layout";
+import type { Engine, EngineFrame, EngineOptions } from "@/engine/types";
 import { INITIAL_STORY, type StoryState } from "@/lib/story";
 import { CanvasStage } from "./canvas-stage";
 
@@ -23,6 +25,7 @@ const start = vi.mocked(startEngine);
 type FakeEngine = Engine & {
   go: Mock<Engine["go"]>;
   snap: Mock<Engine["snap"]>;
+  hover: Mock<Engine["hover"]>;
   stop: Mock<Engine["stop"]>;
 };
 
@@ -60,6 +63,15 @@ const LATER: StoryState = {
   fade: [0, 0, 1, 1, 1, 1],
 };
 
+const LAYOUT = layoutFor(1440, 900);
+const FRAME: EngineFrame = {
+  s: 0,
+  layout: LAYOUT,
+  cam: LAYOUT.night,
+  view: { width: 1440, height: 900, shownWidth: 1440, shownHeight: 900 },
+  pointer: [0, 0],
+};
+
 const canvas = () => document.querySelector("canvas")!;
 
 beforeEach(() => {
@@ -93,6 +105,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stageLink.hover(-1);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   storyStore.set(INITIAL_STORY);
@@ -244,5 +257,55 @@ describe("CanvasStage", () => {
     );
     expect(canvas()).toHaveClass("plain");
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes hover to the running engine only", () => {
+    const { unmount } = render(<CanvasStage />);
+    stageLink.hover(2);
+    expect(engines[0].hover).toHaveBeenCalledExactlyOnceWith(2);
+
+    setReducedMotion(true);
+    stageLink.hover(3);
+    expect(engines[0].hover).toHaveBeenCalledTimes(1);
+    // The new engine first lights the window that was already lit.
+    expect(engines[1].hover.mock.calls).toEqual([[2], [3]]);
+
+    unmount();
+    stageLink.hover(4);
+    expect(engines[1].hover).toHaveBeenCalledTimes(2);
+  });
+
+  it("disconnects when a shader fails", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(<CanvasStage />);
+    act(() => options[0].onFail(new Error("link failed")));
+    stageLink.hover(1);
+    expect(engines[0].hover).not.toHaveBeenCalled();
+  });
+
+  it("publishes frames from the running engine only, without re-rendering", () => {
+    const listener = vi.fn();
+    const unsubscribe = stageLink.subscribe(listener);
+    const onRender = vi.fn();
+    const { unmount } = render(
+      <Profiler id="stage" onRender={onRender}>
+        <CanvasStage />
+      </Profiler>,
+    );
+    const renders = onRender.mock.calls.length;
+    act(() => options[0].onFrame?.(FRAME));
+    expect(listener).toHaveBeenCalledExactlyOnceWith(FRAME);
+    expect(onRender).toHaveBeenCalledTimes(renders);
+
+    setReducedMotion(true);
+    options[0].onFrame?.(FRAME);
+    expect(listener).toHaveBeenCalledTimes(1);
+    options[1].onFrame?.(FRAME);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unmount();
+    options[1].onFrame?.(FRAME);
+    expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 });

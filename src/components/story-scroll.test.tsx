@@ -194,7 +194,7 @@ describe("StoryScroll", () => {
 
   it("shows the canvas's time while it draws, not its own", () => {
     renderPage();
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     // Connected, but nothing is drawn yet.
     scrollTo(VH);
     expect(clock()).toHaveTextContent("Friday 9:30 pm");
@@ -211,7 +211,7 @@ describe("StoryScroll", () => {
 
   it("goes back to its own time once the canvas stops", () => {
     renderPage();
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     drawFrame("Saturday 2:15 am");
     stageLink.connect(null);
     scrollTo(VH);
@@ -220,7 +220,7 @@ describe("StoryScroll", () => {
 
   it("writes the clock only when the time changes", async () => {
     renderPage();
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     drawFrame("Friday 10:30 pm");
     const observer = new MutationObserver(() => {});
     observer.observe(clock()!, {
@@ -237,7 +237,7 @@ describe("StoryScroll", () => {
 
   it("stops following the canvas when it unmounts", () => {
     const { rerender } = renderPage();
-    stageLink.connect({ hover: vi.fn() });
+    stageLink.connect({ hover: vi.fn(), sketch: vi.fn() });
     rerender(
       <>
         <SiteHeader />

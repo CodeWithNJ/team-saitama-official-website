@@ -33,7 +33,7 @@ const button = (index: number) =>
   screen.getByLabelText<HTMLButtonElement>(`Meet ${members[index].name}`);
 const publish = (frame: EngineFrame) => act(() => stageLink.publish(frame));
 
-const engine = { hover: vi.fn() };
+const engine = { hover: vi.fn(), sketch: vi.fn() };
 
 beforeEach(() => {
   engine.hover.mockReset();

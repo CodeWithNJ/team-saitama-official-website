@@ -48,6 +48,7 @@ Rules:
 - One engine, one canvas, one frame loop.
 - **Never put per-frame values in React state.** Use refs and write styles directly.
 - A scene is one file in `src/engine/scenes` that exports its fragment shader and a function that sets its uniforms. Scenes don't import each other, so they can be built in parallel.
+- The problem picker starts a sketch with `stageLink.sketch(index)`, which calls `engine.sketch(index)`. The link remembers the index, so an engine that restarts draws the same problem.
 - Compile shaders without blocking (`KHR_parallel_shader_compile`), and load the images for later scenes after the first frame.
 - Reduced motion: draw still frames, jump between scenes, no animation loop when nothing changes.
 - No WebGL2, or a shader fails: the page falls back to the look built in spec 001.

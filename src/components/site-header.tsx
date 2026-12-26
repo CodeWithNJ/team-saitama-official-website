@@ -1,5 +1,6 @@
 "use client";
 
+import { RainButton } from "@/components/rain-button";
 import { useStory } from "@/components/story-store";
 import { site } from "@/content/site";
 import { WORDMARK_STAGE } from "@/lib/motion";
@@ -25,6 +26,7 @@ export function SiteHeader() {
         <a href="#team">Team</a>
         <a href="#work">Work</a>
         <a href="#contact">Contact</a>
+        <RainButton />
       </nav>
     </header>
   );

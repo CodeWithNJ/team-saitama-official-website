@@ -16,11 +16,11 @@ export const members: readonly Member[] = [
     id: "aarjav",
     name: "Aarjav Jain",
     shortName: "Aarjav",
-    job: "Applied AI Engineer, Founder's Office, MyOperator",
+    job: "Applied AI Engineer and Software Developer, MyOperator",
     headline:
-      "Stopped asking “does it work?” and started asking “what happens when it fails?”",
+      "Built an AI call intelligence and RAG platform that has processed over 440,000 customer calls.",
     detail:
-      "Went from intern to full-time in six months by fixing whatever landed on the desk: hiring, HR, support.",
+      "Turns complex AI workflows into fast, scalable products: production AI, full-stack apps, automated enterprise pipelines, and voice and agentic hackathon prototypes. Uses Python, Java, TypeScript, FastAPI, Next.js, MERN, LangChain, LangGraph, AutoGen, RAG and MCP. B.Tech in Computer Science, VIT Bhopal. Over 500 DSA problems solved on LeetCode and GeeksforGeeks.",
     linkedin: "https://www.linkedin.com/in/aarjav-jain0715/",
   },
   {
@@ -49,9 +49,10 @@ export const members: readonly Member[] = [
     name: "Neeraj Jain",
     shortName: "Neeraj",
     job: "Forward Deployed Engineer, MyOperator",
-    headline: "Sits with the client until the real problem shows up.",
+    headline:
+      "Has taken voice and WhatsApp AI from first meeting to launch for six enterprise clients so far.",
     detail:
-      "Three years of enterprise systems at TCS, then the backend of a medicine delivery app at Repill.",
+      "Built a RAG assistant for call transcripts and automation that cut manual CRM updates by about 90%. At Repill, built a medicine delivery backend and made search about four times faster. Uses Python, TypeScript, NestJS, FastAPI, PostgreSQL, Redis, LangChain, RAG and n8n. B.Tech in Computer Science, SRM. Over five years in software, including TCS and Birlasoft.",
     linkedin: "https://www.linkedin.com/in/neeraj-jain-054937119/",
   },
 ];

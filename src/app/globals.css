@@ -750,9 +750,60 @@ cite {
     font-size: 15px;
   }
 }
+/* On a phone on its side a member takes two columns, so the longer texts fit
+   (spec 013). The inner block steps aside with `contents`, which keeps the
+   reading order: the left column first, then the right. */
 @media (height <= 640px) and (width >= 761px) {
   .js .people article {
-    top: 44%;
+    grid-template: auto auto 1fr auto / minmax(0, 4fr) minmax(0, 5fr);
+    gap: 0 clamp(28px, 4vw, 60px);
+    width: auto;
+    display: grid;
+    top: 49%;
+    inset-inline: var(--pad);
+  }
+  .js .people article > div {
+    display: contents;
+  }
+  .js .people article :is(h3, .now, .lead) {
+    grid-column: 1;
+  }
+  .js .people article h3 .mask {
+    margin-right: 0.22em;
+    display: inline-block;
+  }
+  .js .people article .lead {
+    grid-row: 3 / 5;
+    margin-bottom: 0;
+  }
+  .js .people article .lead + p {
+    grid-area: 1 / 2 / 4;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .js .people article a {
+    grid-area: 4 / 2;
+    justify-self: start;
+    margin-top: 12px;
+  }
+  /* The text crosses the people and the lamps, so a shade lies behind it. It
+     belongs to the frame, not the member, so it stays put between members, and
+     is darker below, where the chairs' names come close to the list. */
+  .js .people .hold::before {
+    content: "";
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      #0a1424bf calc(100% - 130px),
+      #0a1424e6 calc(100% - 70px)
+    );
+    transition: opacity 0.45s;
+    position: absolute;
+    inset: 0;
+  }
+  .js .people .hold:has(> article[data-on])::before {
+    opacity: 1;
   }
 }
 /* Reduced motion: nothing slides. Opacity changes stay. */

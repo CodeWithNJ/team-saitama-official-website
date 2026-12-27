@@ -112,13 +112,13 @@ More in [docs/architecture.md](docs/architecture.md).
 
 ## The team
 
-| Name                    | Job                                               | Profile                                                          |
-| ----------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| Keshav Jha, team leader | Forward Deployed Engineer, MyOperator             | [LinkedIn](https://www.linkedin.com/in/therealsaitama/)          |
-| Aarjav Jain             | Applied AI Engineer, Founder's Office, MyOperator | [LinkedIn](https://www.linkedin.com/in/aarjav-jain0715/)         |
-| Yashash Gupta           | Forward Deployed Engineer, MyOperator             | [LinkedIn](https://www.linkedin.com/in/yashash-gupta-4195bb1b4/) |
-| Mohammad Kaif Ahmed     | Founder and AI Engineer, BraiinIt                 | [LinkedIn](https://www.linkedin.com/in/mohammad-kaif-ahmed/)     |
-| Neeraj Jain             | Forward Deployed Engineer, MyOperator             | [LinkedIn](https://www.linkedin.com/in/neeraj-jain-054937119/)   |
+| Name                    | Job                                                    | Profile                                                          |
+| ----------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| Keshav Jha, team leader | Forward Deployed Engineer, MyOperator                  | [LinkedIn](https://www.linkedin.com/in/therealsaitama/)          |
+| Aarjav Jain             | Applied AI Engineer and Software Developer, MyOperator | [LinkedIn](https://www.linkedin.com/in/aarjav-jain0715/)         |
+| Yashash Gupta           | Forward Deployed Engineer, MyOperator                  | [LinkedIn](https://www.linkedin.com/in/yashash-gupta-4195bb1b4/) |
+| Mohammad Kaif Ahmed     | Founder and AI Engineer, BraiinIt                      | [LinkedIn](https://www.linkedin.com/in/mohammad-kaif-ahmed/)     |
+| Neeraj Jain             | Forward Deployed Engineer, MyOperator                  | [LinkedIn](https://www.linkedin.com/in/neeraj-jain-054937119/)   |
 
 ## Run it locally
 

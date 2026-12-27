@@ -42,9 +42,11 @@ button {
   border-radius: 3px;
 }
 .poster {
+  /* The first layer darkens only the top strip, for the header links (spec 011). */
   background:
+    linear-gradient(#0a142440 100px, #0a142400 220px),
     linear-gradient(#0a142440, var(--night) 46%),
-    url("../assets/art/city.webp") 50% 0 / auto 62% repeat-x;
+    url("../assets/art/city-poster.webp") 50% 0 / auto 62% repeat-x;
   /* Scrolls away with the hero, so no small text crosses the bright clouds. */
   position: absolute;
   inset: 0 0 auto;
@@ -411,6 +413,16 @@ cite {
   .btn {
     text-align: center;
   }
+  /* Darker sooner than the design's 60%, for the first line (spec 011). */
+  .end .foot {
+    background: linear-gradient(#0000, #261a34b8 42%);
+  }
+}
+/* On a phone on its side the titles wrap in rows, so the text fits (spec 011). */
+@media (height <= 640px) and (width <= 760px) {
+  .any .picks {
+    flex-direction: row;
+  }
 }
 @media (height <= 640px) and (width >= 761px) {
   article .now {
@@ -476,8 +488,14 @@ cite {
   gap: normal;
   padding-block: 92px clamp(24px, 4.4vh, 44px);
 }
+/* Out of the flow while it's off. Its lines go back into their masks, so they
+   rise again when it returns. */
 .js .people .intro[data-off] {
-  display: none;
+  position: absolute;
+}
+.js .people .intro[data-off] .mask > span {
+  translate: 0 108%;
+  transition: none;
 }
 .js .people article {
   width: min(430px, 37vw);
@@ -486,8 +504,27 @@ cite {
   top: 47%;
   translate: 0 -50%;
 }
-.js .people article:not([data-on]) {
-  display: none;
+/* What isn't on show can't be seen or clicked, but it stays in the page for
+   screen readers and the keyboard (spec 011). `StoryScroll` fades a scene
+   that has passed, marks it `data-gone`, and scrolls to what takes focus.
+   `!important` beats the text's own pointer events under the canvas rules. */
+.js .people :is(.intro[data-off], article:not([data-on])) {
+  opacity: 0;
+}
+.js
+  :is(
+    .hold[data-gone],
+    .people .intro[data-off],
+    .people article:not([data-on])
+  ),
+.js
+  :is(
+    .hold[data-gone],
+    .people .intro[data-off],
+    .people article:not([data-on])
+  )
+  * {
+  pointer-events: none !important;
 }
 .js [data-side="right"] article {
   right: var(--pad);
@@ -625,6 +662,54 @@ cite {
   ~ main
   :is(.intro, article, .copy, blockquote, .foot p, a, button) {
   pointer-events: auto;
+}
+
+/* A faint strip behind the header links, over the opening scene's bright clouds
+   (spec 011). It is pinned for the whole scene, because the clouds stay behind
+   the header after the hero's text has faded, and leaves with the section. */
+.js canvas[data-on]:not(.plain) ~ main .hero::before {
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(#0a142440 64px, #0a142400);
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 150px;
+  margin-bottom: -150px;
+}
+
+/* Notebook on short screens (spec 011). The text lies over the bright page, so a
+   shade in the scene's own background colour sits behind it: solid to the end
+   of the last line, then fading out. As the scene scrolls in, the shade waits
+   until the picture before it has gone dark. Browsers without scroll timelines
+   show it from the start, so its top edge, above the screen once the scene is
+   pinned, is soft too. */
+@media (height <= 640px) {
+  .js canvas[data-on]:not(.plain) ~ main .any .copy {
+    position: relative;
+  }
+  .js canvas[data-on]:not(.plain) ~ main .any .copy::before {
+    content: "";
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      #09060700,
+      #090607 100px calc(100% - 56px),
+      #09060700
+    );
+    position: absolute;
+    inset: -184px calc(var(--pad) * -1) -56px;
+  }
+  @supports (animation-timeline: view()) {
+    .any {
+      view-timeline: --any;
+    }
+    .js canvas[data-on]:not(.plain) ~ main .any .copy::before {
+      animation: fade-in linear backwards;
+      animation-timeline: --any;
+      animation-range: entry 35% entry 55%;
+    }
+  }
 }
 
 /* Navy at sunrise. It waits for the first frame, so it never shows on the

@@ -67,7 +67,11 @@ function currentOpacity(element: HTMLElement): number {
   return Number.isNaN(value) ? 1 : value;
 }
 
-/** Shows panel `index` and hides every other one, with no motion. */
+/**
+ * Shows panel `index` and no other, with no motion. The CSS makes the others
+ * invisible but keeps them for screen readers and the keyboard; `StoryScroll`
+ * scrolls to one that takes focus.
+ */
 function showOnly(hold: HTMLElement, index: MemberIndex) {
   const introPanel = intro(hold);
   if (index === -1) introPanel?.removeAttribute("data-off");

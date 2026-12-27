@@ -4,14 +4,14 @@ Next.js App Router, React, strict TypeScript, plain CSS, Motion for DOM animatio
 
 ## Layers
 
-| Folder           | Holds                                       | May import                 |
-| ---------------- | ------------------------------------------- | -------------------------- |
-| `src/app`        | Route, layout, metadata, `globals.css`      | everything                 |
-| `src/components` | Sections and controls                       | `content`, `lib`, `engine` |
-| `src/content`    | Typed copy. No JSX.                         | nothing                    |
-| `src/lib`        | Pure functions: scroll maths, clock, layout | nothing                    |
-| `src/engine`     | WebGL2. **No React.**                       | `lib`, `assets`            |
-| `src/assets`     | The seven paintings and the font            | -                          |
+| Folder           | Holds                                                            | May import                 |
+| ---------------- | ---------------------------------------------------------------- | -------------------------- |
+| `src/app`        | Route, layout, metadata, `globals.css`                           | everything                 |
+| `src/components` | Sections and controls                                            | `content`, `lib`, `engine` |
+| `src/content`    | Typed copy. No JSX.                                              | nothing                    |
+| `src/lib`        | Pure functions: scroll maths, clock, layout                      | nothing                    |
+| `src/engine`     | WebGL2. **No React.**                                            | `lib`, `assets`            |
+| `src/assets`     | The seven paintings, a lighter city for the poster, and the font | -                          |
 
 `src/lib` and `src/engine` are created by the specs that need them.
 

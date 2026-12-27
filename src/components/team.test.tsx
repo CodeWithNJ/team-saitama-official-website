@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StoryScroll } from "@/components/story-scroll";
 import { storyStore } from "@/components/story-store";
 import { site } from "@/content/site";
 import { members } from "@/content/team";
@@ -165,6 +167,159 @@ describe("TeamStage", () => {
       expect(articles(container)[4]).toHaveAttribute("data-on"),
     );
     expect(container.querySelectorAll("[data-on]")).toHaveLength(1);
+  });
+});
+
+describe("Members not on show", () => {
+  const VH = 900;
+  /** The team's rectangle in the page. The other scenes are one screen each. */
+  const TEAM = { top: 2430, height: 6840 };
+  const pageScroll = vi.fn();
+  let scrollY = 0;
+
+  /** All six scenes, with the team second, as on the page. */
+  function renderPage() {
+    vi.stubGlobal("innerHeight", VH);
+    vi.stubGlobal("scrollTo", pageScroll);
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        const index = [...document.querySelectorAll(".scene")].indexOf(this);
+        const [y, height] =
+          index === 0
+            ? [0, TEAM.top]
+            : index === 1
+              ? [TEAM.top, TEAM.height]
+              : [TEAM.top + TEAM.height + (index - 2) * VH, VH];
+        return DOMRect.fromRect({ y: y - scrollY, width: 1440, height });
+      },
+    );
+    return render(
+      <main>
+        <section className="scene" />
+        <Team />
+        {[2, 3, 4, 5].map((index) => (
+          <section className="scene" key={index} />
+        ))}
+        <StoryScroll />
+      </main>,
+    );
+  }
+
+  const link = (index: number) =>
+    screen.getAllByRole("link", { name: /on LinkedIn$/ })[index];
+  const nextFrame = () =>
+    act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  const topFor = (index: number) => memberScrollTop(index, TEAM, VH);
+
+  beforeEach(() => {
+    scrollY = 0;
+    pageScroll.mockClear();
+  });
+
+  it("leaves all five and the heading to screen readers, in order", async () => {
+    // With the real styles, so hiding them in the CSS fails here too.
+    const style = document.createElement("style");
+    style.textContent = readFileSync("src/app/globals.css", "utf8");
+    document.head.append(style);
+    document.documentElement.classList.add("js");
+    try {
+      scrollY = topFor(2);
+      const { container } = renderPage();
+      expect(articles(container)[2]).toHaveAttribute("data-on");
+      expect(getComputedStyle(articles(container)[1]).opacity).toBe("0");
+      expect(getComputedStyle(articles(container)[2]).opacity).not.toBe("0");
+      // Nor may what can't be seen take a click.
+      expect(getComputedStyle(link(1)).pointerEvents).toBe("none");
+      expect(getComputedStyle(link(2)).pointerEvents).not.toBe("none");
+
+      expect(
+        screen
+          .getAllByRole("heading", { level: 3 })
+          .map((heading) => heading.textContent?.trim()),
+      ).toEqual(members.map((member) => member.name));
+      expect(screen.getAllByRole("link")).toHaveLength(members.length);
+      expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+        site.team.lines.join(" "),
+      );
+    } finally {
+      style.remove();
+      document.documentElement.classList.remove("js");
+    }
+  });
+
+  it.each([
+    [false, "smooth"],
+    [true, "instant"],
+  ])(
+    "scrolls to a member whose link takes focus (reduced motion: %s)",
+    async (reduce, behavior) => {
+      mockReducedMotion(reduce);
+      scrollY = topFor(0);
+      renderPage();
+      link(3).focus();
+      await nextFrame();
+      expect(pageScroll).toHaveBeenCalledExactlyOnceWith({
+        top: topFor(3),
+        behavior,
+      });
+    },
+  );
+
+  it("scrolls to the last member from beyond the team", async () => {
+    scrollY = TEAM.top + TEAM.height;
+    renderPage();
+    link(4).focus();
+    await nextFrame();
+    expect(pageScroll).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ top: topFor(4) }),
+    );
+  });
+
+  it("stays put for the member on show", async () => {
+    scrollY = topFor(2);
+    renderPage();
+    link(2).focus();
+    await nextFrame();
+    expect(pageScroll).not.toHaveBeenCalled();
+  });
+
+  it("turns back when focus returns before the page has left", async () => {
+    scrollY = topFor(1);
+    renderPage();
+    link(2).focus();
+    await nextFrame();
+    // Still at member 1, but on the way to member 2.
+    link(1).focus();
+    await nextFrame();
+    expect(pageScroll).toHaveBeenLastCalledWith(
+      expect.objectContaining({ top: topFor(1) }),
+    );
+
+    // Once the page has come to rest, focus on what is showing moves nothing.
+    document.dispatchEvent(new Event("scrollend"));
+    pageScroll.mockClear();
+    link(1).blur();
+    link(1).focus();
+    await nextFrame();
+    expect(pageScroll).not.toHaveBeenCalled();
+  });
+
+  it("comes to rest in browsers without scrollend", async () => {
+    scrollY = topFor(0);
+    renderPage();
+    link(1).focus();
+    await nextFrame();
+    scrollY = topFor(1);
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => new Promise((done) => setTimeout(done, 450)));
+    pageScroll.mockClear();
+    link(1).blur();
+    link(1).focus();
+    await nextFrame();
+    expect(pageScroll).not.toHaveBeenCalled();
   });
 });
 

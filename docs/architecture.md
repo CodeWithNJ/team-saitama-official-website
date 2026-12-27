@@ -9,16 +9,14 @@ Next.js App Router, React, strict TypeScript, plain CSS, Motion for DOM animatio
 | `src/app`        | Route, layout, metadata, `globals.css`                           | everything                 |
 | `src/components` | Sections and controls                                            | `content`, `lib`, `engine` |
 | `src/content`    | Typed copy. No JSX.                                              | nothing                    |
-| `src/lib`        | Pure functions: scroll maths, clock, layout                      | nothing                    |
-| `src/engine`     | WebGL2. **No React.**                                            | `lib`, `assets`            |
+| `src/lib`        | Scroll maths, clock, rain, motion constants, site address        | nothing                    |
+| `src/engine`     | WebGL2, including its layout and cameras. **No React.**          | `lib`, `assets`            |
 | `src/assets`     | The seven paintings, a lighter city for the poster, and the font | -                          |
-
-`src/lib` and `src/engine` are created by the specs that need them.
 
 ## Rendering
 
 - Section text is rendered on the server and must be readable with JavaScript off. This also covers search engines.
-- Client components are the smallest piece that needs state: the problem picker, the rain button, the scroll stage.
+- Client components are the smallest pieces that need state, the DOM or motion, such as the problem picker, the rain button and the scroll stage. Each starts with `"use client"`.
 - The canvas is decoration. It is `aria-hidden`, and the page must be complete without it.
 
 ## The site URL
@@ -38,8 +36,8 @@ scroll position
   -> stage progress s (0 to 5) and one local progress per scene q[0..5]   src/lib
   -> engine.go(s, q)                                                       src/engine
   -> scene A and, during a transition, scene B, each to its own texture
-  -> glass pass blends them and adds water, fog and sunrise to the screen
-  -> onFrame({ s, cam, layout, room, pointer })
+  -> glass pass blends them and adds water, fog and glow to the screen
+  -> onFrame({ s, layout, cam, room, clock, view, pointer })
   -> clock, lit window buttons and chair labels move to match
 ```
 
@@ -50,7 +48,7 @@ Rules:
 - A scene is one file in `src/engine/scenes` that exports its fragment shader and a function that sets its uniforms. Scenes don't import each other, so they can be built in parallel.
 - The problem picker starts a sketch with `stageLink.sketch(index)`, which calls `engine.sketch(index)`. The link remembers the index, so an engine that restarts draws the same problem.
 - Compile shaders without blocking (`KHR_parallel_shader_compile`), and load the images for later scenes after the first frame.
-- Reduced motion: draw still frames, jump between scenes, no animation loop when nothing changes.
+- Reduced motion: draw still frames, jump between scenes, and skip drawing when nothing changes. The frame loop itself keeps running.
 - No WebGL2, or a shader fails: the page falls back to the look built in spec 001.
 - Release everything in `stop()`: textures, programs, framebuffers, listeners, the frame request.
 

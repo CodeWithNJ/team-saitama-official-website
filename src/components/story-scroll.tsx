@@ -15,7 +15,7 @@ import {
   type SceneRect,
 } from "@/lib/story";
 
-/** With no scroll for this long the page is at rest. Older Safari has no `scrollend`. */
+/** Without `scrollend`, as in older Safari, the page is at rest after this long with no scroll. */
 const REST_MS = 400;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
@@ -88,7 +88,8 @@ export function StoryScroll() {
     const travel = () => {
       clearTimeout(rest);
       travelling = true;
-      rest = setTimeout(arrive, REST_MS);
+      // Only there: on a slow page the wait can run out in the middle of a scroll.
+      if (!("onscrollend" in window)) rest = setTimeout(arrive, REST_MS);
     };
     const onScroll = () => {
       update();

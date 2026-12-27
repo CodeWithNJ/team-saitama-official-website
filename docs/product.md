@@ -23,7 +23,7 @@ Hackathon organisers, people with a problem worth building for, and other engine
 
 ## Content rules
 
-- All copy lives in `src/content`. It was approved with the design, so it changes only when the team asks.
+- The team's facts and the main copy live in `src/content`. Short interface labels, such as the menu and the rain button, sit in their components. All of it was approved with the design, so it changes only when the team asks.
 - **Never invent a fact.** Names, jobs, numbers and results come from the team. If one is missing, leave it out and ask.
 - Plain sentences. No marketing language.
 

@@ -305,21 +305,80 @@ describe("Members not on show", () => {
     expect(pageScroll).not.toHaveBeenCalled();
   });
 
-  it("comes to rest in browsers without scrollend", async () => {
-    scrollY = topFor(0);
-    renderPage();
-    link(1).focus();
-    await nextFrame();
-    scrollY = topFor(1);
-    act(() => {
-      window.dispatchEvent(new Event("scroll"));
+  describe("on the way to another member", () => {
+    const wait = (ms: number) =>
+      act(() => new Promise((done) => setTimeout(done, ms)));
+    const scrollEvent = () =>
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+
+    /** Sets off from member 0 to member 1, with member 0 still on show. */
+    async function setOff() {
+      scrollY = topFor(0);
+      renderPage();
+      link(1).focus();
+      await nextFrame();
+      pageScroll.mockClear();
+    }
+
+    /** Focus on the member on show moves the page only while it is travelling. */
+    async function expectTravelling(travelling: boolean) {
+      link(0).focus();
+      await nextFrame();
+      expect(pageScroll).toHaveBeenCalledTimes(travelling ? 1 : 0);
+    }
+
+    /** Takes `onscrollend` away, as in older Safari. Returns the undo. */
+    function withoutScrollEnd() {
+      const owners = [window, Object.getPrototypeOf(window)].flatMap(
+        (owner: object) => {
+          const property = Object.getOwnPropertyDescriptor(
+            owner,
+            "onscrollend",
+          );
+          return property ? [{ owner, property }] : [];
+        },
+      );
+      owners.forEach(({ owner }) =>
+        Reflect.deleteProperty(owner, "onscrollend"),
+      );
+      expect("onscrollend" in window).toBe(false);
+      return () =>
+        owners.forEach(({ owner, property }) =>
+          Object.defineProperty(owner, "onscrollend", property),
+        );
+    }
+
+    it("waits for scrollend, however long a slow page stalls", async () => {
+      await setOff();
+      await wait(500);
+      await expectTravelling(true);
     });
-    await act(() => new Promise((done) => setTimeout(done, 450)));
-    pageScroll.mockClear();
-    link(1).blur();
-    link(1).focus();
-    await nextFrame();
-    expect(pageScroll).not.toHaveBeenCalled();
+
+    it("comes to rest without scrollend once scrolling stops", async () => {
+      const restore = withoutScrollEnd();
+      try {
+        await setOff();
+        await wait(500);
+        await expectTravelling(false);
+      } finally {
+        restore();
+      }
+    });
+
+    it("keeps going without scrollend while scrolling goes on", async () => {
+      const restore = withoutScrollEnd();
+      try {
+        await setOff();
+        await wait(250);
+        scrollEvent();
+        await wait(250);
+        await expectTravelling(true);
+      } finally {
+        restore();
+      }
+    });
   });
 });
 

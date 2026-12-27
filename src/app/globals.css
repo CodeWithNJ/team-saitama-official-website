@@ -750,9 +750,119 @@ cite {
     font-size: 15px;
   }
 }
-@media (height <= 640px) and (width >= 761px) {
+/* Where one column of the longer texts doesn't fit, a member takes two: short
+   windows, and phones on their side (spec 013). The inner block steps aside
+   with `contents`, which keeps the reading order: left column, then right. */
+@media (height <= 710px) and (width >= 761px),
+  (height <= 760px) and (761px <= width <= 1050px),
+  (height <= 480px) and (560px <= width <= 760px) {
   .js .people article {
-    top: 44%;
+    grid-template: auto auto 1fr auto / minmax(0, 4fr) minmax(0, 5fr);
+    gap: 0 clamp(28px, 4vw, 60px);
+    width: auto;
+    display: grid;
+    top: 49%;
+    bottom: auto;
+    translate: 0 -50%;
+    inset-inline: var(--pad);
+  }
+  .js .people article > div {
+    display: contents;
+  }
+  .js .people article :is(h3, .now, .lead) {
+    grid-column: 1;
+  }
+  .js .people article h3 .mask {
+    margin-right: 0.22em;
+    display: inline-block;
+  }
+  .js .people article .lead {
+    grid-row: 3 / 5;
+    margin-bottom: 0;
+  }
+  .js .people article .lead + p {
+    grid-area: 1 / 2 / 4;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .js .people article a {
+    grid-area: 4 / 2;
+    justify-self: start;
+    margin-top: 12px;
+  }
+}
+/* Tighter on the smaller phones. */
+@media (height <= 480px) and (560px <= width <= 760px) {
+  .js .people article {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: 24px;
+  }
+  .js .people article h3 {
+    font-size: 30px;
+  }
+  .js .people article .now {
+    margin: 6px 0 8px;
+    line-height: 1.4;
+  }
+  .js .people article .lead {
+    font-size: 17px;
+    line-height: 1.35;
+  }
+  .js .people article .lead + p {
+    line-height: 1.38;
+  }
+  .js .people article a {
+    margin-top: 8px;
+  }
+}
+/* A small upright phone keeps one column, in smaller type (spec 013). */
+@media (height <= 600px) and (width < 560px),
+  (height <= 660px) and (width < 360px) {
+  .js .people article h3 {
+    font-size: 30px;
+  }
+  .js .people article .now {
+    margin: 4px 0 8px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .js .people article .lead {
+    font-size: 16px;
+    line-height: 1.35;
+    margin-bottom: 6px;
+  }
+  .js .people article .lead + p {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .js .people article a {
+    margin-top: 8px;
+  }
+}
+/* At all of those sizes the text crosses the people and the lamps, so a shade
+   lies behind it. It belongs to the frame, not the member, so it stays put
+   between members, and is darker below, where the chairs' names come close to
+   the list. */
+@media (height <= 710px) and (width >= 761px),
+  (height <= 760px) and (761px <= width <= 1050px),
+  (height <= 480px) and (560px <= width <= 760px),
+  (height <= 600px) and (width < 560px),
+  (height <= 660px) and (width < 360px) {
+  .js .people .hold::before {
+    content: "";
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      #0a1424bf calc(100% - 130px),
+      #0a1424e6 calc(100% - 70px)
+    );
+    transition: opacity 0.45s;
+    position: absolute;
+    inset: 0;
+  }
+  .js .people .hold:has(> article[data-on])::before {
+    opacity: 1;
   }
 }
 /* Reduced motion: nothing slides. Opacity changes stay. */

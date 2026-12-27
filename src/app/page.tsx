@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 import { structuredData } from "@/app/structured-data";
 import { BuildSection } from "@/components/build-section";
 import { CanvasStage } from "@/components/canvas-stage";
@@ -12,7 +13,9 @@ import { StoryScroll } from "@/components/story-scroll";
 import { Team } from "@/components/team";
 import { builds } from "@/content/builds";
 import { site } from "@/content/site";
+import { urlOf } from "@/engine/assets";
 import { siteUrl } from "@/lib/site-url";
+import cityPoster from "@/assets/art/city-poster.webp";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -26,6 +29,12 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
+  // The poster's painting is the largest paint, and the browser would find it
+  // only after the stylesheet. It is a lighter copy of the engine's `city`, so it
+  // arrives sooner on a phone. No crossOrigin: the stylesheet loads it without
+  // one, and a preload that differs would be a second download.
+  preload(urlOf(cityPoster), { as: "image", fetchPriority: "high" });
+
   return (
     <>
       <div className="poster" aria-hidden="true" />

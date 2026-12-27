@@ -15,8 +15,8 @@ export type ArtName =
 /** The part of Next's static image import the engine reads. */
 type StaticArt = { src: string };
 
-// Next gives an object with `src`; Vitest gives the URL itself.
-const urlOf = (image: StaticArt | string): string =>
+/** Next gives an object with `src`; Vitest gives the URL itself. */
+export const urlOf = (image: StaticArt | string): string =>
   typeof image === "string" ? image : image.src;
 
 export const ART: Readonly<Record<ArtName, string>> = {

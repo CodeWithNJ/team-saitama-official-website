@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BuildSection } from "@/components/build-section";
@@ -12,6 +13,8 @@ import { builds } from "@/content/builds";
 import { problems } from "@/content/problems";
 import { site } from "@/content/site";
 import { members } from "@/content/team";
+import cityPoster from "@/assets/art/city-poster.webp";
+import { urlOf } from "@/engine/assets";
 import Home from "./page";
 
 // The engine needs WebGL2, which jsdom doesn't have. Its own tests cover it.
@@ -170,6 +173,22 @@ describe("server HTML", () => {
     const intro = page.querySelector("#team .intro");
     expect(intro).not.toBeNull();
     expect(intro).not.toHaveAttribute("data-off");
+  });
+
+  it("preloads the lighter city painting first, as the poster loads it", () => {
+    const preloads = [
+      ...serverPage().querySelectorAll('link[rel="preload"][as="image"]'),
+    ];
+    expect(preloads.map((link) => link.getAttribute("href"))).toEqual([
+      urlOf(cityPoster),
+    ]);
+    expect(preloads[0]).toHaveAttribute("fetchpriority", "high");
+    // The poster must use the same file, or both would be downloaded.
+    expect(readFileSync("src/app/globals.css", "utf8")).toContain(
+      'url("../assets/art/city-poster.webp")',
+    );
+    // With crossorigin the browser would download the painting twice.
+    expect(preloads[0]).not.toHaveAttribute("crossorigin");
   });
 
   it("has every problem description", () => {

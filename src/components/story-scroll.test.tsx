@@ -46,7 +46,9 @@ function Scenes({ count = 6 }: { count?: number }) {
             if (element) element.getBoundingClientRect = () => rectFor(index);
           }}
         >
-          <div className="hold">Scene {index}</div>
+          <div className="hold">
+            Scene {index} <button type="button">Button {index}</button>
+          </div>
         </section>
       ))}
     </main>
@@ -55,6 +57,20 @@ function Scenes({ count = 6 }: { count?: number }) {
 
 const hold = (index: number) =>
   screen.getByTestId(`scene-${index}`).firstElementChild as HTMLElement;
+
+const button = (index: number) =>
+  screen.getByRole("button", { name: `Button ${index}` });
+
+/** The scroll position where a scene starts, and becomes pinned. */
+const topOf = (index: number) =>
+  LENGTHS.slice(0, index).reduce((sum, length) => sum + length * VH, 0);
+
+/** The last scroll position where a scene is still pinned. */
+const endOf = (index: number) => topOf(index + 1) - VH;
+
+/** Focus is answered in the next frame, after the browser's own scroll. */
+const nextFrame = () =>
+  act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 const clock = () => document.querySelector("header .time");
 
@@ -128,7 +144,9 @@ describe("StoryScroll", () => {
     renderPage();
     expect(clock()).toHaveTextContent("Friday 9:00 pm");
     expect(hold(0).style.opacity).toBe("1");
-    expect(hold(0).style.visibility).toBe("");
+    LENGTHS.forEach((_, index) =>
+      expect(hold(index)).not.toHaveAttribute("data-gone"),
+    );
     expect(storyStore.get().s).toBe(0);
   });
 
@@ -136,20 +154,34 @@ describe("StoryScroll", () => {
     scrollY = 2.7 * VH;
     renderPage();
     expect(storyStore.get().s).toBeCloseTo(1);
-    expect(hold(0).style.visibility).toBe("hidden");
+    expect(hold(0).style.opacity).toBe("0");
+    expect(hold(0)).toHaveAttribute("data-gone");
     expect(
       screen.getByRole("link", { name: `${site.name}, back to the top` }),
     ).toHaveAttribute("data-shown");
   });
 
-  it("fades and hides the hero text as it scrolls away", () => {
+  it("fades the hero text as it scrolls away, and marks it once it's gone", () => {
     renderPage();
     scrollTo(VH * 0.21);
     expect(Number(hold(0).style.opacity)).toBeCloseTo(0.5);
-    expect(hold(0).style.visibility).toBe("");
+    expect(hold(0)).not.toHaveAttribute("data-gone");
     scrollTo(VH);
     expect(hold(0).style.opacity).toBe("0");
-    expect(hold(0).style.visibility).toBe("hidden");
+    expect(hold(0)).toHaveAttribute("data-gone");
+    scrollTo(0);
+    expect(hold(0).style.opacity).toBe("1");
+    expect(hold(0)).not.toHaveAttribute("data-gone");
+  });
+
+  it("keeps a passed scene for screen readers and the keyboard", () => {
+    renderPage();
+    scrollTo(topOf(5));
+    expect(hold(4)).toHaveAttribute("data-gone");
+    // By role, so anything hidden from assistive technology would fail.
+    LENGTHS.forEach((_, index) => expect(button(index)).toBeInTheDocument());
+    button(4).focus();
+    expect(button(4)).toHaveFocus();
   });
 
   it("publishes the story and the clock on scroll and resize", () => {
@@ -258,6 +290,148 @@ describe("StoryScroll", () => {
       window.dispatchEvent(new Event("resize"));
     });
     expect(storyStore.get()).toBe(before);
+  });
+
+  describe("when something takes focus", () => {
+    const pageScroll = vi.fn();
+
+    beforeEach(() => {
+      pageScroll.mockClear();
+      vi.stubGlobal("scrollTo", pageScroll);
+      vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("scrolls to where a passed scene is still pinned", async () => {
+      renderPage();
+      scrollTo(topOf(5));
+      button(4).focus();
+      await nextFrame();
+      expect(pageScroll).toHaveBeenCalledOnce();
+      const [{ top, behavior }] = pageScroll.mock.calls[0];
+      expect(top).toBeCloseTo(endOf(4));
+      expect(behavior).toBe("instant");
+      scrollTo(top);
+      expect(hold(4).style.opacity).toBe("1");
+    });
+
+    it("scrolls to the top for the hero, which fades from the start", async () => {
+      renderPage();
+      scrollTo(topOf(1));
+      button(0).focus();
+      await nextFrame();
+      expect(pageScroll).toHaveBeenCalledOnce();
+      expect(pageScroll.mock.calls[0][0].top).toBeCloseTo(0);
+    });
+
+    it("finishes a scroll by the browser that stops in the fade", async () => {
+      renderPage();
+      scrollTo(topOf(5));
+      button(4).focus();
+      scrollTo(endOf(4) + VH * 0.3);
+      expect(hold(4)).not.toHaveAttribute("data-gone");
+      await nextFrame();
+      expect(pageScroll).toHaveBeenCalledOnce();
+      expect(pageScroll.mock.calls[0][0].top).toBeCloseTo(endOf(4));
+    });
+
+    it("reads the page again when no scroll event has come yet", async () => {
+      renderPage();
+      scrollTo(topOf(4));
+      scrollY = topOf(5);
+      button(4).focus();
+      await nextFrame();
+      expect(pageScroll).toHaveBeenCalledOnce();
+      expect(pageScroll.mock.calls[0][0].top).toBeCloseTo(endOf(4));
+    });
+
+    it("stays put when the scene is on show", async () => {
+      renderPage();
+      scrollTo(topOf(4));
+      button(4).focus();
+      await nextFrame();
+      expect(pageScroll).not.toHaveBeenCalled();
+    });
+
+    it("stays put for a click in a scene that is fading", async () => {
+      renderPage();
+      scrollTo(endOf(4) + VH * 0.2);
+      const target = button(4);
+      vi.spyOn(target, "matches").mockReturnValue(false);
+      target.focus();
+      await nextFrame();
+      expect(pageScroll).not.toHaveBeenCalled();
+    });
+
+    it("doesn't pull back a visitor who scrolls away from the focus", async () => {
+      renderPage();
+      scrollTo(topOf(4));
+      button(4).focus();
+      await nextFrame();
+      scrollTo(topOf(5));
+      await nextFrame();
+      expect(pageScroll).not.toHaveBeenCalled();
+
+      // Leaving the window and coming back focuses the same button again.
+      window.dispatchEvent(new Event("blur"));
+      button(4).dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      await nextFrame();
+      expect(pageScroll).not.toHaveBeenCalled();
+    });
+
+    it("ignores focus outside the scenes", async () => {
+      renderPage();
+      scrollTo(topOf(5));
+      screen.getByRole("link", { name: "Team" }).focus();
+      await nextFrame();
+      expect(pageScroll).not.toHaveBeenCalled();
+    });
+
+    it("stops answering focus when it unmounts", async () => {
+      const page = (story: boolean) => (
+        <>
+          <SiteHeader />
+          <Scenes />
+          {story && <StoryScroll />}
+        </>
+      );
+      const { rerender } = render(page(true));
+      scrollTo(topOf(5));
+      // One focus is still waiting for its frame, and one comes after.
+      button(4).focus();
+      rerender(page(false));
+      await nextFrame();
+      button(3).focus();
+      await nextFrame();
+      expect(pageScroll).not.toHaveBeenCalled();
+    });
+
+    it("removes every listener it added", () => {
+      const live = new Set<string>();
+      for (const target of [window, document]) {
+        const name = target === window ? "window" : "document";
+        vi.spyOn(target, "addEventListener").mockImplementation((type) => {
+          live.add(`${name} ${type}`);
+        });
+        vi.spyOn(target, "removeEventListener").mockImplementation((type) => {
+          live.delete(`${name} ${type}`);
+        });
+      }
+      const { rerender } = render(<Scenes />);
+      live.clear();
+      rerender(
+        <>
+          <Scenes />
+          <StoryScroll />
+        </>,
+      );
+      expect(live).toContain("document focusin");
+      rerender(<Scenes />);
+      expect([...live]).toEqual([]);
+    });
   });
 
   it("does nothing without exactly six scenes", () => {

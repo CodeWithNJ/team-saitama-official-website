@@ -1,0 +1,17 @@
+[Unit]
+Description=Fetch the newest %i release of the SaiTama website
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=site
+ExecStart=/usr/local/bin/fetch-release %i
+TimeoutStartSec=2min
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/saitama

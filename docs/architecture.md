@@ -21,13 +21,72 @@ Next.js App Router, React, strict TypeScript, plain CSS, Motion for DOM animatio
 
 ## The site URL
 
-`src/lib/site-url.ts` is the only place that knows the site's address. The canonical URL, link previews, `robots.txt`, the sitemap and the structured data all use it. It takes the first of these that is set, and keeps only the origin:
-
-1. `SITE_URL`, a full address such as `https://example.com`. Set this at launch.
-2. `VERCEL_PROJECT_PRODUCTION_URL`, a bare host that Vercel sets itself.
-3. `http://localhost:3000`.
+`src/lib/site-url.ts` is the only place that knows the site's address. The canonical URL, link previews, `robots.txt`, the sitemap and the structured data all use it. It takes `SITE_URL`, a full address such as `https://teamsaitama.tech`, and keeps only the origin. Without it, the address is `http://localhost:3000`.
 
 A value that isn't an http(s) address fails the build. The variable is read on the server at build time, so a change needs a new build. It has no `NEXT_PUBLIC_` prefix: never import this file from a client component.
+
+## Hosting
+
+`npm run build` writes the whole site to `out/` as plain files (`output: "export"`). There is no Next.js server in production, so features that need one, such as redirects in `next.config.ts`, don't work. Caddy, the web server on the VPS, does that job: the 404 page, caching, HTTPS, and one address without `www`.
+
+```
+publish.yml: all checks, then a build
+  -> commits out/ to a hosting branch
+  -> the VPS looks at that branch every minute (deploy/fetch-release.sh)
+  -> Caddy serves the new files (deploy/caddy)
+```
+
+| Started by                                   | Address variable   | Branch            | Published to               |
+| -------------------------------------------- | ------------------ | ----------------- | -------------------------- |
+| A push to `main`                             | `SITE_URL`         | `hosting-live`    | `teamsaitama.tech`         |
+| Actions > Publish > Run workflow, any branch | `PREVIEW_SITE_URL` | `hosting-preview` | `preview.teamsaitama.tech` |
+
+The variables are in GitHub under Settings > Secrets and variables > Actions > Variables. They are public addresses, not secrets. A branch cut before `publish.yml` existed needs `main` merged into it before it can be previewed. Running an old release again does nothing once `main` has moved on. Never edit the hosting branches by hand, except to undo a release.
+
+### Undoing a release
+
+1. Bring back the previous version. Each release is one commit. To go further back, revert the older `Publish ...` commits by their hash, newest first; reverting `HEAD` a second time only undoes the undo. The very first commit can't be undone this way: a release without a page is refused, and the site stays as it is.
+
+   ```bash
+   git fetch origin hosting-live
+   git switch hosting-live
+   git pull --ff-only
+   git revert --no-edit HEAD
+   git push origin hosting-live
+   ```
+
+2. Open the site and check that the old version is back.
+3. Revert the change on `main` too, through a pull request. Otherwise the next release brings the problem back.
+
+### The server
+
+[deploy/setup.sh](../deploy/setup.sh) sets up the VPS from nothing. Files in `deploy/` don't reach the server by themselves: after changing one, copy the folder over and run the script again. It is safe to repeat.
+
+```bash
+scp -r deploy neeraj@191.45.19.114:
+ssh -t neeraj@191.45.19.114 sudo deploy/setup.sh
+```
+
+**A new server.** Add the DNS records for `preview` first, then:
+
+```bash
+scp -r deploy root@191.45.19.114:
+ssh -t root@191.45.19.114 deploy/setup.sh
+scp -r deploy neeraj@191.45.19.114:
+ssh -t neeraj@191.45.19.114 sudo deploy/setup.sh --lock-ssh
+```
+
+The last command turns off `root` and password logins. It refuses unless you logged in over SSH as `neeraj`. Before running it, take a snapshot in hPanel and find out whether hPanel's browser terminal would still work without `root` over SSH. If it wouldn't, the snapshot is the way back in.
+
+**The public site.** `sudo deploy/setup.sh --live` adds it. Use it only once the domain points at the server, because failed certificate requests are limited.
+
+Once a month, log in and check that:
+
+- `systemctl list-timers 'fetch-release*'` shows both timers, and `systemctl --failed` shows nothing
+- `df -h /` shows free space
+- `/var/log/unattended-upgrades/unattended-upgrades.log` has recent entries
+
+If a new version doesn't appear, `journalctl -u fetch-release@live -n 20` says why. The server holds nothing that can't be rebuilt from this repository, so it has no backup of its own.
 
 ## The canvas (specs 003 to 008)
 

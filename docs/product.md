@@ -27,11 +27,14 @@ Hackathon organisers, people with a problem worth building for, and other engine
 - **Never invent a fact.** Names, jobs, numbers and results come from the team. If one is missing, leave it out and ask.
 - Plain sentences. No marketing language.
 
+## Address
+
+`https://teamsaitama.tech`. Neeraj chose it on 28 December 2026.
+
 ## Open questions for the team
 
 These don't block development, but should be settled before launch.
 
 1. Demo and code links for Bolo Shikayat and OnCall Voice SRE. The design supports them and hides them while they are empty.
-2. The domain name.
-3. Does each member approve the claims and employer names shown next to them?
-4. Is LinkedIn the only contact route, or should there be a team email too?
+2. Does each member approve the claims and employer names shown next to them?
+3. Is LinkedIn the only contact route, or should there be a team email too?

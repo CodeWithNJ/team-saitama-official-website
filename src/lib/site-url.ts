@@ -15,9 +15,6 @@ export function resolveSiteUrl(
   env: Readonly<Record<string, string | undefined>>,
 ): string {
   if (env.SITE_URL) return toOrigin("SITE_URL", env.SITE_URL);
-  // Vercel gives a bare host.
-  const host = env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (host) return toOrigin("VERCEL_PROJECT_PRODUCTION_URL", `https://${host}`);
   return LOCAL_URL;
 }
 

@@ -3,19 +3,10 @@ import { describe, expect, it } from "vitest";
 import { resolveSiteUrl } from "@/lib/site-url";
 
 describe("resolveSiteUrl", () => {
-  it("prefers SITE_URL", () => {
-    expect(
-      resolveSiteUrl({
-        SITE_URL: "https://example.com",
-        VERCEL_PROJECT_PRODUCTION_URL: "example.vercel.app",
-      }),
-    ).toBe("https://example.com");
-  });
-
-  it("falls back to Vercel's production host, over https", () => {
-    expect(
-      resolveSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "example.vercel.app" }),
-    ).toBe("https://example.vercel.app");
+  it("uses SITE_URL", () => {
+    expect(resolveSiteUrl({ SITE_URL: "https://example.com" })).toBe(
+      "https://example.com",
+    );
   });
 
   it("falls back to localhost when nothing is set", () => {
@@ -23,9 +14,7 @@ describe("resolveSiteUrl", () => {
   });
 
   it("treats an empty variable as unset", () => {
-    expect(
-      resolveSiteUrl({ SITE_URL: "", VERCEL_PROJECT_PRODUCTION_URL: "" }),
-    ).toBe("http://localhost:3000");
+    expect(resolveSiteUrl({ SITE_URL: "" })).toBe("http://localhost:3000");
   });
 
   it.each([

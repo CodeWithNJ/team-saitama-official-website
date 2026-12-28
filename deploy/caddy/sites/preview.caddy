@@ -1,0 +1,5 @@
+preview.teamsaitama.tech {
+	# Keep the preview out of search engines.
+	header X-Robots-Tag noindex
+	import site preview
+}

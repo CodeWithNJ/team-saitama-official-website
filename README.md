@@ -131,22 +131,29 @@ npm run dev
 
 Then open http://localhost:3000.
 
-| Command                | What it does                             |
-| ---------------------- | ---------------------------------------- |
-| `npm run dev`          | Development server                       |
-| `npm run build`        | Production build                         |
-| `npm run start`        | Serves the production build              |
-| `npm run lint`         | ESLint                                   |
-| `npm run typecheck`    | Generates the route types and runs `tsc` |
-| `npm run test`         | All tests, once                          |
-| `npm run format`       | Formats the project with Prettier        |
-| `npm run format:check` | Checks the formatting only               |
+| Command                | What it does                               |
+| ---------------------- | ------------------------------------------ |
+| `npm run dev`          | Development server                         |
+| `npm run build`        | Production build, as plain files in `out/` |
+| `npm run lint`         | ESLint                                     |
+| `npm run typecheck`    | Generates the route types and runs `tsc`   |
+| `npm run test`         | All tests, once                            |
+| `npm run format`       | Formats the project with Prettier          |
+| `npm run format:check` | Checks the formatting only                 |
 
 `SITE_URL` is optional. Set it to the site's full address when you build, so that link previews, the sitemap and the canonical URL use it. An invalid address fails the build.
 
 ```bash
-SITE_URL=https://example.com npm run build
+SITE_URL=https://teamsaitama.tech npm run build
 ```
+
+To look at the production build, serve `out/` with any static file server:
+
+```bash
+python3 -m http.server 3000 --directory out
+```
+
+Once the public site is switched on, merging to `main` publishes the site to `teamsaitama.tech`. How that works, and how to undo it, is in [docs/architecture.md](docs/architecture.md#hosting).
 
 ## Project map
 
@@ -160,6 +167,7 @@ src/
     shaders/    The glass pass and shared shader code
   lib/          Scroll maths, clock, rain, site address
   assets/       Paintings and the font
+deploy/         What runs on the server
 design/         The approved design, for reference only
 docs/           How the project is designed and built
 specs/          One folder per piece of work

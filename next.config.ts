@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Plain files in `out/`, with no Next.js server behind them.
+  output: "export",
 };
 
 export default nextConfig;

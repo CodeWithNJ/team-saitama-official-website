@@ -1,0 +1,5 @@
+:HL["/_next/static/chunks/28_dd7em6yshp.css","style"]
+:HL["/_next/static/media/archivo_latin-s.p.1h4hl0m83hjjz.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/city-poster.3jhir9zbh8a6l.webp","image",{"fetchPriority":"high"}]
+1:[["children",{"s":"__PAGE__","h":160}]]
+0:{"b":"y0_7cnQDomCcf4dNwSfPz","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

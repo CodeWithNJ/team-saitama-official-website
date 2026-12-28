@@ -1,0 +1,10 @@
+# setup.sh installs this file only when it is run with --live.
+
+teamsaitama.tech {
+	import site live
+}
+
+# Naming http here too sends it to the final address in one step instead of two.
+http://www.teamsaitama.tech, https://www.teamsaitama.tech {
+	redir https://teamsaitama.tech{uri} permanent
+}

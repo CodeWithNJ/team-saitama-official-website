@@ -1,0 +1,109 @@
+# Builds the site as plain files and commits them to a branch that the VPS serves.
+#
+#   push to main  -> hosting-live     -> the domain
+#   started by hand, from any branch that has this file -> hosting-preview -> the preview address
+#
+# To undo a release, see docs/architecture.md.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One publish per target at a time, in order. A newer one replaces a waiting one.
+concurrency:
+  group: publish-${{ github.event_name == 'push' && 'live' || 'preview' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TARGET: ${{ github.event_name == 'push' && 'hosting-live' || 'hosting-preview' }}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Picks the name, not the value, so a missing SITE_URL stops the build
+      # instead of falling back to the preview address.
+      SITE_URL: ${{ vars[github.event_name == 'push' && 'SITE_URL' || 'PREVIEW_SITE_URL'] }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check the site address
+        run: |
+          if [[ "$SITE_URL" != https://* ]]; then
+            echo "::error::Set the repository variable for $TARGET (SITE_URL or PREVIEW_SITE_URL) to a full https:// address."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check that the build is complete
+        run: |
+          for file in index.html 404.html robots.txt sitemap.xml; do
+            test -s "out/$file" || { echo "::error::out/$file is missing"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+
+  # Apart from the build, so that no dependency runs with write access.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: out
+      - name: Commit the files to the hosting branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          # Running an old release again must not replace a newer one.
+          if [[ "$TARGET" == hosting-live ]]; then
+            latest=$(git ls-remote origin refs/heads/main)
+            if [[ "${latest%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+              echo "::notice::main has moved on from ${GITHUB_SHA::7}, so this was not published."
+              exit 0
+            fi
+          fi
+
+          export GIT_INDEX_FILE="$RUNNER_TEMP/site-index"
+          git --work-tree=out add --all --force .
+          tree=$(git write-tree)
+
+          parent=()
+          existing=$(git ls-remote origin "refs/heads/$TARGET")
+          if [[ -n "$existing" ]]; then
+            git fetch --depth=1 origin "refs/heads/$TARGET"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$tree" ]]; then
+              echo "$TARGET already has these files."
+              exit 0
+            fi
+            parent=(-p "$(git rev-parse FETCH_HEAD)")
+          fi
+
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Publish ${GITHUB_SHA::7} from $GITHUB_REF_NAME")
+          git push origin "$commit:refs/heads/$TARGET"

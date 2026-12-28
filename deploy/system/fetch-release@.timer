@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for a new %i release every minute
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
